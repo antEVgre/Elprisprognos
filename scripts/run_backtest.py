@@ -1,0 +1,98 @@
+"""End-to-end run: download -> daily matrix -> walk-forward backtest -> report.
+
+Usage:
+    python scripts/run_backtest.py [--refresh] [--area SE3]
+
+Periods (fixed in advance, see docs/decisions.md):
+    validation  2024-12-15 .. 2025-12-14   used to compare/choose models
+    test        2025-12-15 .. 2026-12-14   held out, reported once
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from elprisprognos.data import load_matrix, data_quality_report  # noqa: E402
+from elprisprognos.evaluate import backtest, metrics, diebold_mariano  # noqa: E402
+from elprisprognos.models import default_models  # noqa: E402
+
+PERIODS = {
+    "validation": ("2024-12-15", "2025-12-14"),
+    "test": ("2025-12-15", "2026-12-14"),
+}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--area", default="SE3")
+    ap.add_argument("--refresh", action="store_true")
+    args = ap.parse_args()
+
+    out = ROOT / "reports"
+    out.mkdir(exist_ok=True)
+    m = load_matrix(args.area, ROOT / "data", refresh=args.refresh)
+    dq = data_quality_report(m)
+    print(json.dumps(dq, indent=2))
+
+    models = default_models()
+    summary = {"data_quality": dq, "periods": PERIODS, "results": {}}
+    for period, (start, end) in PERIODS.items():
+        t0 = time.time()
+        fc = backtest(models, m, start, end)
+        fc.to_parquet(out / f"forecasts_{period}.parquet")
+        tbl = metrics(fc)
+        best = tbl.index[0]
+        dm = {name: diebold_mariano(fc, best, name) for name in tbl.index if name != best}
+        print(f"\n== {period} {start}..{end} ({time.time() - t0:.0f}s) ==")
+        print(tbl.round(3).to_string())
+        print("DM test, best vs others (stat, p):", {k: (round(s, 2), round(p, 4)) for k, (s, p) in dm.items()})
+        summary["results"][period] = {"metrics": tbl.round(4).reset_index().to_dict("records"),
+                                      "dm_best_vs": dm}
+        _plots(fc, tbl, period, out)
+
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+
+def _plots(fc, tbl, period, out):
+    fig, ax = plt.subplots(figsize=(7, 3.5))
+    tbl["MAE"].sort_values().plot.barh(ax=ax, color="#4C72B0")
+    ax.set_xlabel("MAE (EUR/MWh)")
+    ax.set_title(f"SE3 day-ahead, {period} period")
+    ax.invert_yaxis()
+    fig.tight_layout()
+    fig.savefig(out / f"mae_{period}.png", dpi=120)
+    plt.close(fig)
+
+    # example fortnight: the one with the highest price variance
+    daily = fc.groupby("delivery_day")["actual"].std()
+    end_day = daily.rolling(14).mean().idxmax()
+    sel = fc[(fc.delivery_day > end_day - pd.Timedelta(days=14))
+             & (fc.delivery_day <= end_day)]
+    t = sel.delivery_day + pd.to_timedelta(sel.hour, unit="h")
+    fig, ax = plt.subplots(figsize=(10, 3.5))
+    ax.plot(t, sel.actual, color="black", lw=1.4, label="actual")
+    for name, c in [("naive_weekday", "#DD8452"), (tbl.index[0], "#4C72B0")]:
+        ax.plot(t, sel[name], lw=1, color=c, label=name)
+    ax.set_ylabel("EUR/MWh")
+    ax.set_title(f"Most volatile 14 days in {period} period")
+    ax.legend(frameon=False)
+    fig.autofmt_xdate()
+    fig.tight_layout()
+    fig.savefig(out / f"example_{period}.png", dpi=120)
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()
