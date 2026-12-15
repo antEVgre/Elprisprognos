@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from elprisprognos.data import load_matrix, data_quality_report  # noqa: E402
 from elprisprognos.evaluate import backtest, metrics, diebold_mariano  # noqa: E402
+from elprisprognos.calendar_features import calendar_features  # noqa: E402
 from elprisprognos.models import default_models  # noqa: E402
 
 PERIODS = {
@@ -46,7 +47,7 @@ def main() -> None:
     dq = data_quality_report(m)
     print(json.dumps(dq, indent=2))
 
-    models = default_models()
+    models = default_models(calendar=calendar_features(m.index.append(pd.DatetimeIndex([m.index.max() + pd.Timedelta(days=1)]))))
     summary = {"data_quality": dq, "periods": PERIODS, "results": {}}
     for period, (start, end) in PERIODS.items():
         t0 = time.time()

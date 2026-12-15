@@ -67,33 +67,52 @@ class MeanLastWeek(Model):
 class LEAR(Model):
     """24 hour-specific linear models with LASSO regularisation.
 
-    Features for target (D, h), all known before gate closure on D-1:
+    Price features for target (D, h), all known before gate closure on D-1:
       * all 24 prices of D-1, D-2, D-3 and D-7     (96)
       * day-of-week dummies                         (7)
-    Prices are standardised and asinh-transformed (variance-stabilising,
-    handles negative prices; Uniejewski, Weron & Ziel 2018). The model is
-    re-estimated every day on a rolling window, and the LASSO penalty is
-    chosen per hour by AIC, so there is no hyper-parameter tuned on the test set.
+    Optional exogenous features (must be known before gate closure on D-1):
+      * ``daily_exog``  DataFrame indexed by delivery day, one value per day
+                        (e.g. holiday flags); the value for D is used.
+      * ``hourly_exog`` dict name -> DataFrame (delivery day x hour 0..23), e.g.
+                        a weather *forecast*; all 24 values of D and of D-1 are used,
+                        as in the LEAR of Lago et al. (2021).
 
-    Price-only version: no load, wind, hydro or fuel features yet.
+    Prices are standardised and asinh-transformed (variance-stabilising, handles
+    negative prices; Uniejewski, Weron & Ziel 2018). Hourly exogenous series are
+    standardised on the training window. The model is re-estimated every day on a
+    rolling window and the LASSO penalty is chosen per hour by AIC, so no
+    hyper-parameter is tuned on the test set.
     """
 
     LAGS = (1, 2, 3, 7)
 
-    def __init__(self, window_days: int = 364):
+    def __init__(self, window_days: int = 364, daily_exog: pd.DataFrame | None = None,
+                 hourly_exog: dict[str, pd.DataFrame] | None = None, name: str | None = None):
         self.window_days = window_days
-        self.name = f"lear_{window_days}d"
+        self.daily_exog = daily_exog
+        self.hourly_exog = hourly_exog or {}
+        self.name = name or f"lear_{window_days}d"
 
     @staticmethod
-    def _features(mat: np.ndarray, dows: np.ndarray, idx: np.ndarray) -> np.ndarray:
-        parts = [mat[idx - lag] for lag in LEAR.LAGS]
-        parts.append(np.eye(7)[dows[idx]])
-        return np.hstack(parts)
+    def _lagged(mat: np.ndarray, idx: np.ndarray, lags) -> list[np.ndarray]:
+        return [mat[idx - lag] for lag in lags]
+
+    def _exog_block(self, days: pd.DatetimeIndex, idx: np.ndarray, n_train: int) -> list[np.ndarray]:
+        parts = []
+        if self.daily_exog is not None:
+            parts.append(self.daily_exog.reindex(days).to_numpy()[idx])
+        for name, frame in self.hourly_exog.items():
+            x = frame.reindex(days).to_numpy(dtype=float)
+            mu, sd = np.nanmean(x[:n_train]), np.nanstd(x[:n_train]) or 1.0
+            x = (x - mu) / sd
+            parts += self._lagged(x, idx, (0, 1))
+        return parts
 
     def predict(self, history, target_day):
-        hist = history.iloc[-(self.window_days + max(self.LAGS)):]
+        max_lag = max(self.LAGS)
+        hist = history.iloc[-(self.window_days + max_lag):]
         # append a placeholder row for the target day so lags line up; its
-        # values are never used as features or targets.
+        # price values are never used as features or targets.
         raw = np.vstack([hist.to_numpy(), np.full(24, np.nan)])
         days = hist.index.append(pd.DatetimeIndex([target_day]))
         dows = days.dayofweek.to_numpy()
@@ -103,10 +122,18 @@ class LEAR(Model):
         mad = np.median(np.abs(train - med)) * 1.4826 or 1.0
         z = np.arcsinh((raw - med) / mad)
 
-        max_lag = max(self.LAGS)
+        def features(idx):
+            parts = self._lagged(z, idx, self.LAGS) + [np.eye(7)[dows[idx]]]
+            return np.hstack(parts + self._exog_block(days, idx, len(raw) - 1))
+
         train_idx = np.arange(max_lag, len(raw) - 1)
-        X = self._features(z, dows, train_idx)
-        x_new = self._features(z, dows, np.array([len(raw) - 1]))
+        X = features(train_idx)
+        x_new = features(np.array([len(raw) - 1]))
+        # drop training days with missing exogenous data (e.g. before a source starts)
+        ok = ~np.isnan(X).any(axis=1)
+        if np.isnan(x_new).any():
+            raise ValueError(f"{self.name}: missing exogenous data for {target_day.date()}")
+        X, train_idx = X[ok], train_idx[ok]
 
         mu, sd = X.mean(0), X.std(0)
         sd[sd == 0] = 1.0
@@ -120,6 +147,13 @@ class LEAR(Model):
         return np.sinh(out) * mad + med
 
 
-def default_models() -> list[Model]:
-    return [NaiveDayBefore(), NaiveWeekBefore(), NaiveWeekday(), MeanLastWeek(),
-            LEAR(364), LEAR(728)]
+def default_models(calendar: pd.DataFrame | None = None,
+                   weather: dict[str, pd.DataFrame] | None = None) -> list[Model]:
+    """Benchmarks, price-only LEAR and, when inputs are given, LEAR with exogenous data."""
+    models: list[Model] = [NaiveDayBefore(), NaiveWeekBefore(), NaiveWeekday(), MeanLastWeek(),
+                           LEAR(364), LEAR(728)]
+    if calendar is not None:
+        models.append(LEAR(728, daily_exog=calendar, name="lear_728d_cal"))
+    if weather:
+        models.append(LEAR(728, daily_exog=calendar, hourly_exog=weather, name="lear_728d_cal_wx"))
+    return models
