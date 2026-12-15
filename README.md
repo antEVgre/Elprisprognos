@@ -4,23 +4,30 @@ A from-scratch system for forecasting the Nordic day-ahead (SDAC) electricity pr
 in bidding zone **SE3** (Stockholm/central Sweden), built step by step with an
 honest, leakage-free evaluation.
 
-**Stage 1 status:** price-only pipeline, naive benchmarks and a LEAR model, evaluated
-walk-forward on a held-out year.
+**Status:** stage 1 (price-only pipeline, naive benchmarks, LEAR) and stage 2a
+(calendar effects and neighbouring-zone prices) done; weather forecasts next.
 
-## Results (stage 1)
+## Results
 
 Hourly-average SE3 day-ahead price, EUR/MWh. Each day is forecast using only prices
 that were public before gate closure (12:00 CET on D-1). Models are re-estimated every day.
 
 | Model | Validation MAE<br>2024-12-15 – 2025-12-14 | Test MAE<br>2025-12-15 – 2026-12-14 | Test rMAE |
 |---|---|---|---|
-| **LEAR, 2-year window** | **18.0** | **22.9** | **0.68** |
+| **LEAR + calendar + neighbour prices D-1** | **17.4** | **22.0** | **0.65** |
+| LEAR + calendar | 17.9 | 22.8 | 0.67 |
+| LEAR, 2-year window (price only) | 18.0 | 22.9 | 0.68 |
 | LEAR, 1-year window | 18.3 | 23.1 | 0.68 |
 | Naive: D-1 | 25.0 | 32.3 | 0.95 |
 | Naive: weekday rule (reference) | 26.1 | 33.8 | 1.00 |
 | Mean of last 7 days | 28.0 | 33.5 | 0.99 |
 | Naive: D-7 | 34.9 | 40.9 | 1.21 |
 
+* Adding the D-1 prices of SE4, NO2, DK1, DK2 and Germany lowers test MAE by 3.5 % and the
+  bias from −8.2 to −5.3 EUR/MWh; the gain is significant (DM p = 0.002). The German price
+  carries gas and CO2 cost information, which has no free daily history of its own.
+* Swedish calendar effects (holidays, bridge days, Christmas) add almost nothing
+  (22.81 vs 22.86, not significant); weekday dummies and lags already capture most of it.
 * LEAR beats every naive benchmark by about 30 % in MAE in both periods; a
   Diebold-Mariano test rejects equal accuracy (p < 0.001). The 1- vs 2-year window
   difference is **not** significant (p ≈ 0.16).
@@ -64,7 +71,9 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | Energinet Energi Data Service (`api.energidataservice.dk`) | SE3 day-ahead prices: `Elspotprices` (hourly, to 2025-09-30) + `DayAheadPrices` (15-min, from 2025-10-01) | no |
 | elprisetjustnu.se | cross-check (identical values on spot checks) | no |
 | ENTSO-E Transparency Platform | stage 2: load/wind forecasts, hydro reservoirs, outages, flows | yes |
-| Open-Meteo historical forecasts | stage 2: archived weather *forecasts* (avoids using observed weather) | no |
+| Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
+| Open-Meteo Previous Runs API | weather forecasts issued ≥ 48 h before delivery (no leakage) | no |
+| `holidays` package | Swedish public holidays | no |
 
 ## Run it
 
@@ -74,7 +83,7 @@ python scripts/run_backtest.py          # downloads data to data/, writes report
 python -m pytest tests
 ```
 
-A full run takes about 3 minutes on 4 cores.
+A full run takes about 8 minutes on 4 cores.
 
 ## Layout
 
@@ -82,14 +91,17 @@ A full run takes about 3 minutes on 4 cores.
 src/elprisprognos/data.py      download + reshape to (day x hour) matrix
 src/elprisprognos/models.py    benchmarks and LEAR
 src/elprisprognos/evaluate.py  walk-forward backtest, metrics, DM test
+src/elprisprognos/calendar_features.py  Swedish holidays, bridge days
+src/elprisprognos/weather.py   leakage-free weather forecasts (Open-Meteo)
 scripts/run_backtest.py        end-to-end run and plots
 tests/                         leakage and DST tests
 ```
 
 ## Limitations
 
-* Price-only: no information about load, wind, hydrology, nuclear availability,
-  fuel or CO2 prices, or neighbouring zones yet.
+* No load, wind power, hydrology or nuclear availability yet (needs ENTSO-E key).
+* No direct gas (TTF) or CO2 (EUA) prices: no free source with daily history was found;
+  their effect enters only through the German price.
 * Point forecasts only; no uncertainty intervals yet.
 * Hourly averages hide the 15-minute shape after October 2025.
 * One validation year and one test year; results may differ in other regimes

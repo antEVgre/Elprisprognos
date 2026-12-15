@@ -16,6 +16,7 @@ indexed by the local delivery day (Europe/Stockholm) and hour 0-23.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -35,7 +36,11 @@ def _fetch(dataset: str, area: str, start: str, end: str, time_col: str) -> pd.D
         "timezone": "utc",
         "limit": 0,  # 0 = all rows
     }
-    r = requests.get(f"{API}/{dataset}", params=params, timeout=120)
+    for attempt in range(6):  # the API rate-limits bursts with HTTP 429
+        r = requests.get(f"{API}/{dataset}", params=params, timeout=120)
+        if r.status_code != 429:
+            break
+        time.sleep(int(r.headers.get("Retry-After", 10 * 2 ** attempt)))
     r.raise_for_status()
     return pd.DataFrame(r.json()["records"])
 

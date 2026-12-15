@@ -29,6 +29,8 @@ from elprisprognos.evaluate import backtest, metrics, diebold_mariano  # noqa: E
 from elprisprognos.calendar_features import calendar_features  # noqa: E402
 from elprisprognos.models import default_models  # noqa: E402
 
+NEIGHBOURS = ["SE4", "NO2", "DK1", "DK2", "DE"]
+
 PERIODS = {
     "validation": ("2024-12-15", "2025-12-14"),
     "test": ("2025-12-15", "2026-12-14"),
@@ -47,7 +49,11 @@ def main() -> None:
     dq = data_quality_report(m)
     print(json.dumps(dq, indent=2))
 
-    models = default_models(calendar=calendar_features(m.index.append(pd.DatetimeIndex([m.index.max() + pd.Timedelta(days=1)]))))
+    calendar = calendar_features(m.index.append(pd.DatetimeIndex([m.index.max() + pd.Timedelta(days=1)])))
+    # Neighbouring zones available from Energinet without a key. Only their D-1
+    # prices are used by the models (they clear in the same auction as SE3).
+    neighbours = {a: load_matrix(a, ROOT / "data", refresh=args.refresh) for a in NEIGHBOURS}
+    models = default_models(calendar=calendar, neighbours=neighbours)
     summary = {"data_quality": dq, "periods": PERIODS, "results": {}}
     for period, (start, end) in PERIODS.items():
         t0 = time.time()

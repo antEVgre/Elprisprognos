@@ -76,6 +76,10 @@ class LEAR(Model):
       * ``hourly_exog`` dict name -> DataFrame (delivery day x hour 0..23), e.g.
                         a weather *forecast*; all 24 values of D and of D-1 are used,
                         as in the LEAR of Lago et al. (2021).
+      * ``price_exog``  dict name -> (day x hour) price matrix of another bidding
+                        zone. These clear in the *same* auction as SE3, so only
+                        D-1 and earlier are known: all 24 values of D-1 are used,
+                        never D. Transformed with the SE3 asinh scaling.
 
     Prices are standardised and asinh-transformed (variance-stabilising, handles
     negative prices; Uniejewski, Weron & Ziel 2018). Hourly exogenous series are
@@ -87,18 +91,24 @@ class LEAR(Model):
     LAGS = (1, 2, 3, 7)
 
     def __init__(self, window_days: int = 364, daily_exog: pd.DataFrame | None = None,
-                 hourly_exog: dict[str, pd.DataFrame] | None = None, name: str | None = None):
+                 hourly_exog: dict[str, pd.DataFrame] | None = None,
+                 price_exog: dict[str, pd.DataFrame] | None = None, name: str | None = None):
         self.window_days = window_days
         self.daily_exog = daily_exog
         self.hourly_exog = hourly_exog or {}
+        self.price_exog = price_exog or {}
         self.name = name or f"lear_{window_days}d"
 
     @staticmethod
     def _lagged(mat: np.ndarray, idx: np.ndarray, lags) -> list[np.ndarray]:
         return [mat[idx - lag] for lag in lags]
 
-    def _exog_block(self, days: pd.DatetimeIndex, idx: np.ndarray, n_train: int) -> list[np.ndarray]:
+    def _exog_block(self, days: pd.DatetimeIndex, idx: np.ndarray, n_train: int,
+                    med: float, mad: float) -> list[np.ndarray]:
         parts = []
+        for name, frame in self.price_exog.items():
+            x = np.arcsinh((frame.reindex(days).to_numpy(dtype=float) - med) / mad)
+            parts += self._lagged(x, idx, (1,))  # D-1 only: same-auction prices for D are unknown
         if self.daily_exog is not None:
             parts.append(self.daily_exog.reindex(days).to_numpy()[idx])
         for name, frame in self.hourly_exog.items():
@@ -124,7 +134,7 @@ class LEAR(Model):
 
         def features(idx):
             parts = self._lagged(z, idx, self.LAGS) + [np.eye(7)[dows[idx]]]
-            return np.hstack(parts + self._exog_block(days, idx, len(raw) - 1))
+            return np.hstack(parts + self._exog_block(days, idx, len(raw) - 1, med, mad))
 
         train_idx = np.arange(max_lag, len(raw) - 1)
         X = features(train_idx)
@@ -148,12 +158,18 @@ class LEAR(Model):
 
 
 def default_models(calendar: pd.DataFrame | None = None,
-                   weather: dict[str, pd.DataFrame] | None = None) -> list[Model]:
+                   weather: dict[str, pd.DataFrame] | None = None,
+                   neighbours: dict[str, pd.DataFrame] | None = None) -> list[Model]:
     """Benchmarks, price-only LEAR and, when inputs are given, LEAR with exogenous data."""
     models: list[Model] = [NaiveDayBefore(), NaiveWeekBefore(), NaiveWeekday(), MeanLastWeek(),
                            LEAR(364), LEAR(728)]
     if calendar is not None:
         models.append(LEAR(728, daily_exog=calendar, name="lear_728d_cal"))
+    if neighbours:
+        models.append(LEAR(728, daily_exog=calendar, price_exog=neighbours, name="lear_728d_cal_nb"))
     if weather:
         models.append(LEAR(728, daily_exog=calendar, hourly_exog=weather, name="lear_728d_cal_wx"))
+    if weather and neighbours:
+        models.append(LEAR(728, daily_exog=calendar, hourly_exog=weather, price_exog=neighbours,
+                           name="lear_728d_cal_wx_nb"))
     return models

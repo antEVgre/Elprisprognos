@@ -43,3 +43,15 @@ def test_dst_days_have_24_hours():
     assert m.shape[1] == 24
     assert pd.Timestamp("2025-03-30") in m.index  # 23-hour spring day kept
     assert not m.isna().any().any()
+
+
+def test_neighbour_prices_for_target_day_are_not_used(matrix):
+    neighbour = matrix * 1.1
+    model = LEAR(300, price_exog={"SE4": neighbour})
+    day = matrix.index[400]
+    before = model.predict(matrix.loc[: day - pd.Timedelta(days=1)], day)
+    poisoned = neighbour.copy()
+    poisoned.loc[day:] = 1e6  # neighbour prices for D clear in the same auction
+    model_p = LEAR(300, price_exog={"SE4": poisoned})
+    after = model_p.predict(matrix.loc[: day - pd.Timedelta(days=1)], day)
+    np.testing.assert_allclose(before, after)
