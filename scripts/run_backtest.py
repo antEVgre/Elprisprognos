@@ -30,6 +30,7 @@ from elprisprognos.evaluate import backtest, metrics, diebold_mariano  # noqa: E
 from elprisprognos.calendar_features import calendar_features  # noqa: E402
 from elprisprognos.models import GBM, LEAR, Ensemble, default_models  # noqa: E402
 from elprisprognos.entsoe_data import load_entsoe  # noqa: E402
+from elprisprognos.outages import download_nuclear_umm, nuclear_outage_features  # noqa: E402
 from elprisprognos.weather import load_weather  # noqa: E402
 
 WEATHER_START = "2024-03-08"  # first day with all lead-2 variables
@@ -83,6 +84,31 @@ def main() -> None:
         lear_ent = LEAR(728, daily_exog=daily_full, hourly_exog=ent["hourly"],
                         price_exog=prices_full, name="lear_728d_cal_nb_ent")
         all_models += [lear_ent, lear, gbm, Ensemble([lear, gbm], name="ens_full_wx")]
+
+        # Nuclear outages (REMIT UMMs) as known at gate closure: the daily mean of
+        # announced unavailable MW in SE3 and FI. Two variants, fixed before any
+        # price results were seen:
+        #   *_umm     replaces realised nuclear output from D-2 by the UMM signal
+        #   *_umm_d2  keeps realised D-2 output and adds the UMM signal (UMMs
+        #             catch starts/ends of outages, D-2 output catches the level:
+        #             reactors run ~300 MW below nominal on average)
+        # Judged first on the validation year (no-weather LEAR), then on test.
+        umm_start = "2022-10-01"
+        umm = download_nuclear_umm(umm_start, pd.Timestamp.now().strftime("%Y-%m-%d"),
+                                   ROOT / "data", refresh=args.refresh)
+        nuc_out = nuclear_outage_features(umm, daily_full.index[daily_full.index >= umm_start])
+        daily_umm_d2 = daily_full.copy()
+        for name, mat in nuc_out.items():
+            daily_umm_d2[name] = mat.mean(axis=1).reindex(daily_full.index)  # NaN before umm_start
+        daily_umm = daily_umm_d2.drop(columns=[c for c in daily_full if c.startswith("nuclear_d-2")])
+        for tag, dex in [("umm", daily_umm), ("umm_d2", daily_umm_d2)]:
+            lear_e = LEAR(728, daily_exog=dex, hourly_exog=ent["hourly"], price_exog=prices_full,
+                          name=f"lear_728d_cal_nb_ent_{tag}")
+            lear_w = LEAR(728, daily_exog=dex, hourly_exog=hourly_full, price_exog=prices_full,
+                          name=f"lear_full_{tag}_wx")
+            gbm_w = GBM(728, daily_exog=dex, hourly_exog=hourly_full, price_exog=prices_full,
+                        name=f"gbm_full_{tag}_wx")
+            all_models += [lear_e, lear_w, gbm_w, Ensemble([lear_w, gbm_w], name=f"ens_full_{tag}_wx")]
     else:
         print("ENTSOE_API_KEY not set: skipping ENTSO-E models")
     summary = {"data_quality": dq, "periods": PERIODS, "results": {}}
