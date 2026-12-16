@@ -137,6 +137,38 @@ knowledge into April. Right: available SE3 nuclear capacity as the model sees it
 against realised output.*
 ![Example](reports/example_test.png)
 
+### Gas price (TTF) as an input: no gain
+
+Tested whether the Dutch TTF gas price, Europe's gas benchmark, improves the forecast. Source:
+Yahoo Finance `TTF=F` (front-month future, daily close from October 2017, free but unofficial).
+Only the last close **on or before D-2** is used, because the D-1 settlement is published after
+gate closure. Two daily columns were added to each model, nothing else changed: the level and the
+5-trading-day log change. Design fixed before any result was seen
+([`scripts/run_gas_experiment.py`](scripts/run_gas_experiment.py)).
+
+| Model (with vs without gas) | Validation MAE | DM p | Test MAE | DM p |
+|---|---|---|---|---|
+| **Ensemble, all inputs (production)** | n/a | | 18.22 vs 18.28 | 0.40 |
+| LEAR, all inputs | n/a | | 19.32 vs 19.21 | 0.19 |
+| LightGBM, all inputs | n/a | | 20.11 vs 20.33 | 0.08 |
+| LEAR + calendar + neighbours + ENTSO-E (no weather) | 17.32 vs 17.26 | 0.15 | 21.10 vs 21.00 | 0.49 |
+| LEAR + calendar + neighbour prices | 17.49 vs 17.44 | 0.48 | 22.05 vs 22.03 | 0.85 |
+| LEAR + calendar only (no neighbour prices) | 17.97 vs 17.89 | 0.36 | 22.44 vs 22.81 | 0.07 |
+
+* **Gas adds nothing measurable** once the D-1 prices of Germany and the other neighbours are in
+  the model. On the validation year it is marginally worse for every model; on the test year the
+  production ensemble moves 18.28 → 18.22 EUR/MWh (−0.3 %, p = 0.40). The model stays without gas.
+* The only hint of a gain is in the model **without** neighbour prices (test 22.81 → 22.44,
+  p = 0.07, bias −8.2 → −6.5): gas does carry level information, but the German D-1 price
+  already prices it in, one day fresher and translated into power prices by the actual merit order.
+* Why so little for SE3: gas sets the price only in the hours when SE3 imports the continental
+  marginal cost; most of the time hydro, nuclear and wind set it. Daily changes of TTF and of
+  the daily mean SE3 price are uncorrelated (ρ = 0.01; DE: 0.05), and yearly correlations
+  between the levels swing from −0.07 (2024) to 0.70 (2019).
+* Data caveats: about nine missing trading days a year (ICE holidays, handled by taking the last
+  known close), and month-end jumps when the front-month contract rolls (e.g. +37 % on
+  2019-09-30). A day-ahead gas price would be the cleaner signal but has no free history.
+
 ## Live forecast
 
 Every morning before gate closure a GitHub Actions job
@@ -210,6 +242,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | ENTSO-E Transparency Platform (`entsoe-py`) | SE3 day-ahead load forecast, nuclear output (SE3, FI), reservoir filling (SE, NO), D-1 prices SE2/NO1/FI | yes (free) |
 | ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
 | Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
+| Yahoo Finance `TTF=F` (`yfinance`) | TTF gas front-month closes, gas experiment only; cached locally, not redistributed | no |
 | Open-Meteo Previous Runs API | weather forecasts issued ≥ 48 h before delivery (no leakage) | no |
 | `holidays` package | Swedish public holidays | no |
 
@@ -239,8 +272,10 @@ src/elprisprognos/weather.py   leakage-free weather forecasts (Open-Meteo)
 src/elprisprognos/entsoe_data.py  ENTSO-E fundamentals aligned to gate closure
 src/elprisprognos/outages.py   nuclear outage UMMs, point-in-time (revision history)
 src/elprisprognos/probabilistic.py  quantile forecasts (empirical, asinh, QRA) + pinball/coverage
+src/elprisprognos/gas.py       TTF gas price aligned to gate closure (Yahoo Finance)
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
+scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)
@@ -270,8 +305,9 @@ tests/                         leakage and DST tests
   one week earlier.
 * Reservoir filling is used with a conservative 17-day delay after week start (the
   regulation allows publication on the third working day after the week).
-* No direct gas (TTF) or CO2 (EUA) prices: no free source with daily history was found;
-  their effect enters only through the German price.
+* No CO2 (EUA) price: no free source with daily history was found; its effect enters only
+  through the German price. Gas (TTF, from Yahoo Finance) was tested and gave no gain on top of
+  the neighbour prices (see *Gas price*).
 * Quantiles are post-processed from point forecasts with a fixed 182-day window; they react
   to a new volatility regime only as fast as the window fills. Intervals are per hour, so
   they say nothing about the joint behaviour of hours (e.g. the daily spread a battery
