@@ -1,0 +1,100 @@
+"""Fundamental data from the ENTSO-E Transparency Platform.
+
+Requires an API token in the environment variable ``ENTSOE_API_KEY``.
+
+Every series is returned *aligned to what is known at gate closure* (12:00 CET
+on D-1) for delivery day D. The publication deadlines come from Commission
+Regulation (EU) 543/2013:
+
+| Data                         | Deadline (Reg. 543/2013)        | What we use for day D          |
+|------------------------------|---------------------------------|--------------------------------|
+| Day-ahead load forecast      | 2 h before DA gate closure      | the forecast for D             |
+| Day-ahead prices, neighbours | after the same auction as SE3   | D-1 (handled by the model)     |
+| Actual generation per type   | ~1 h after real time            | daily mean of D-2              |
+| Hydro reservoir filling      | weekly, 3rd working day after   | latest week ending >= 10 d ago |
+| Wind/solar DA forecast       | 18:00 on D-1, *after* gate close| NOT USED (would leak)          |
+
+The wind and solar day-ahead forecasts are deliberately left out: they are only
+guaranteed to be published after the auction has closed. Wind enters the model
+through our own lead >= 48 h weather forecasts instead.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pandas as pd
+
+from .data import to_daily_matrix
+
+LOAD_AREAS = ["SE_3"]
+PRICE_AREAS = ["SE_2", "NO_1", "FI"]
+NUCLEAR_AREAS = ["SE_3", "FI"]   # Swedish nuclear is all in SE3; Finland's Olkiluoto matters too
+RESERVOIR_AREAS = ["SE", "NO"]
+
+
+def _client():
+    from entsoe import EntsoePandasClient  # optional dependency
+    key = os.environ.get("ENTSOE_API_KEY")
+    if not key:
+        raise RuntimeError("Set the ENTSOE_API_KEY environment variable (see README).")
+    return EntsoePandasClient(api_key=key)
+
+
+def _cached(path: Path, refresh: bool, fetch) -> pd.Series:
+    if refresh or not path.exists():
+        s = fetch()
+        s = s.squeeze() if isinstance(s, pd.DataFrame) else s
+        s.rename("value").to_frame().to_parquet(path)
+    return pd.read_parquet(path)["value"]
+
+
+def load_entsoe(start: str, end: str, cache_dir: Path | str = "data", refresh: bool = False) -> dict:
+    """Download (or read cached) ENTSO-E series and align them to gate closure.
+
+    Returns a dict with keys
+      * ``hourly``: {name: (day x hour) matrix}, value valid for delivery day D
+      * ``daily``:  DataFrame (day x feature), value known before gate closure on D-1
+      * ``prices``: {area: (day x hour) price matrix}; the model may only use D-1
+    """
+    cache = Path(cache_dir)
+    cache.mkdir(parents=True, exist_ok=True)
+    s, e = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
+    c = None
+
+    def client():
+        nonlocal c
+        c = c or _client()
+        return c
+
+    hourly, daily, prices = {}, {}, {}
+
+    for a in LOAD_AREAS:
+        ser = _cached(cache / f"entsoe_load_fc_{a}.parquet", refresh,
+                      lambda: client().query_load_forecast(a, start=s, end=e, process_type="A01"))
+        hourly[f"load_fc_{a}"] = to_daily_matrix(ser.tz_convert("UTC"))
+
+    for a in PRICE_AREAS:
+        ser = _cached(cache / f"entsoe_price_{a}.parquet", refresh,
+                      lambda: client().query_day_ahead_prices(a, start=s, end=e))
+        prices[a] = to_daily_matrix(ser.tz_convert("UTC"))
+
+    for a in NUCLEAR_AREAS:
+        ser = _cached(cache / f"entsoe_nuclear_{a}.parquet", refresh,
+                      lambda: client().query_generation(a, start=s, end=e, psr_type="B14"))
+        day_mean = to_daily_matrix(ser.tz_convert("UTC")).mean(axis=1)
+        daily[f"nuclear_d-2_{a}"] = day_mean.shift(2, freq="D")
+
+    for a in RESERVOIR_AREAS:
+        ser = _cached(cache / f"entsoe_reservoir_{a}.parquet", refresh,
+                      lambda: client().query_aggregate_water_reservoirs_and_hydro_storage(a, start=s, end=e))
+        weekly = ser.tz_convert("Europe/Stockholm").tz_localize(None)
+        # value stamped at week start; treat it as known 10 days after the week *began* + 7
+        known_from = weekly.index.normalize() + pd.Timedelta(days=17)
+        daily[f"reservoir_{a}"] = pd.Series(weekly.values, index=known_from)
+
+    days = pd.date_range(s.tz_localize(None).normalize(), e.tz_localize(None).normalize(), freq="D")
+    daily_df = pd.DataFrame({k: v.reindex(days, method="ffill") if k.startswith("reservoir")
+                             else v.reindex(days) for k, v in daily.items()})
+    return {"hourly": hourly, "daily": daily_df, "prices": prices}

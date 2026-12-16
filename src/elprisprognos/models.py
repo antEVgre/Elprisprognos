@@ -159,6 +159,89 @@ class LEAR(Model):
         return np.sinh(out) * mad + med
 
 
+class GBM(Model):
+    """Gradient-boosted trees (LightGBM), one global model for all 24 hours.
+
+    Same information set and inputs as ``LEAR``, but with hour-specific features
+    in long format (one row per delivery day and hour), so that the trees can
+    learn non-linear effects and interactions (e.g. wind matters more at night,
+    cold matters more on weekdays). Target: asinh-standardised price, as in LEAR.
+    Trees cannot extrapolate beyond the training range, which is the main reason
+    to combine them with the linear LEAR in an ensemble.
+    """
+
+    PARAMS = dict(n_estimators=400, learning_rate=0.03, num_leaves=31, min_child_samples=40,
+                  subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0,
+                  n_jobs=1, verbose=-1)
+
+    def __init__(self, window_days: int = 728, daily_exog: pd.DataFrame | None = None,
+                 hourly_exog: dict[str, pd.DataFrame] | None = None,
+                 price_exog: dict[str, pd.DataFrame] | None = None, name: str = "gbm"):
+        self.window_days = window_days
+        self.daily_exog = daily_exog
+        self.hourly_exog = hourly_exog or {}
+        self.price_exog = price_exog or {}
+        self.name = name
+
+    def _features(self, z: np.ndarray, days: pd.DatetimeIndex, idx: np.ndarray,
+                  med: float, mad: float) -> np.ndarray:
+        """Return array (len(idx) * 24, n_features), row order day-major."""
+        n = len(idx)
+        hours = np.tile(np.arange(24), n)
+
+        def per_hour(mat):  # (n, 24) -> (n*24,)
+            return mat.reshape(-1)
+
+        def daily(vec):     # (n,) -> (n*24,)
+            return np.repeat(vec, 24)
+
+        cols = [hours, daily(days.dayofweek.to_numpy()[idx]).astype(float)]
+        for lag in (1, 2, 7):
+            cols.append(per_hour(z[idx - lag]))
+        d1 = z[idx - 1]
+        cols += [daily(d1.mean(1)), daily(d1.min(1)), daily(d1.max(1)), daily(d1[:, -1])]
+        if self.daily_exog is not None:
+            de = self.daily_exog.reindex(days).to_numpy(dtype=float)[idx]
+            cols += [daily(de[:, j]) for j in range(de.shape[1])]
+        for frame in self.hourly_exog.values():
+            x = frame.reindex(days).to_numpy(dtype=float)[idx]
+            cols += [per_hour(x), daily(x.mean(1))]
+        for frame in self.price_exog.values():
+            x = np.arcsinh((frame.reindex(days).to_numpy(dtype=float) - med) / mad)[idx - 1]  # D-1 only
+            cols += [per_hour(x), daily(x.mean(1))]
+        return np.column_stack(cols)
+
+    def predict(self, history, target_day):
+        import lightgbm as lgb
+
+        hist = history.iloc[-(self.window_days + 7):]
+        raw = np.vstack([hist.to_numpy(), np.full(24, np.nan)])
+        days = hist.index.append(pd.DatetimeIndex([target_day]))
+        train = raw[:-1]
+        med = np.median(train)
+        mad = np.median(np.abs(train - med)) * 1.4826 or 1.0
+        z = np.arcsinh((raw - med) / mad)
+
+        train_idx = np.arange(7, len(raw) - 1)
+        X = self._features(z, days, train_idx, med, mad)
+        y = z[train_idx].reshape(-1)
+        x_new = self._features(z, days, np.array([len(raw) - 1]), med, mad)
+        model = lgb.LGBMRegressor(objective="l1", random_state=0, **self.PARAMS)
+        model.fit(X, y)  # LightGBM handles missing exogenous values natively
+        return np.sinh(model.predict(x_new)) * mad + med
+
+
+class Ensemble(Model):
+    """Simple average of member forecasts (equal weights: no weights fitted on test data)."""
+
+    def __init__(self, members: list[Model], name: str):
+        self.members = members
+        self.name = name
+
+    def predict(self, history, target_day):
+        return np.mean([m.predict(history, target_day) for m in self.members], axis=0)
+
+
 def default_models(calendar: pd.DataFrame | None = None,
                    weather: dict[str, pd.DataFrame] | None = None,
                    neighbours: dict[str, pd.DataFrame] | None = None) -> list[Model]:
@@ -172,6 +255,9 @@ def default_models(calendar: pd.DataFrame | None = None,
     if weather:
         models.append(LEAR(728, daily_exog=calendar, hourly_exog=weather, name="lear_728d_cal_wx"))
     if weather and neighbours:
-        models.append(LEAR(728, daily_exog=calendar, hourly_exog=weather, price_exog=neighbours,
-                           name="lear_728d_cal_wx_nb"))
+        lear = LEAR(728, daily_exog=calendar, hourly_exog=weather, price_exog=neighbours,
+                    name="lear_728d_cal_wx_nb")
+        gbm = GBM(728, daily_exog=calendar, hourly_exog=weather, price_exog=neighbours,
+                  name="gbm_cal_wx_nb")
+        models += [lear, gbm, Ensemble([lear, gbm], name="ens_lear_gbm_cal_wx_nb")]
     return models

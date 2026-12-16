@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from elprisprognos.data import to_daily_matrix  # noqa: E402
 from elprisprognos.evaluate import forecast_day  # noqa: E402
-from elprisprognos.models import LEAR, default_models  # noqa: E402
+from elprisprognos.models import GBM, LEAR, default_models  # noqa: E402
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def matrix():
 
 
 def test_forecast_ignores_target_and_future(matrix):
-    models = default_models()[:4] + [LEAR(120)]
+    models = default_models()[:4] + [LEAR(120), GBM(200)]
     day = matrix.index[400]
     before = forecast_day(models, matrix, day)
 

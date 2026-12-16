@@ -5,7 +5,8 @@ in bidding zone **SE3** (Stockholm/central Sweden), built step by step with an
 honest, leakage-free evaluation.
 
 **Status:** stage 1 (price-only pipeline, naive benchmarks, LEAR) and stage 2a
-(calendar effects, neighbouring-zone prices, weather forecasts) done; ENTSO-E fundamentals next.
+(calendar, neighbouring-zone prices, weather forecasts) and a LightGBM + LEAR ensemble done;
+ENTSO-E fundamentals (load forecast, nuclear, hydro reservoirs) are being added.
 
 ## Results
 
@@ -14,7 +15,9 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 | Model | Validation MAE<br>2024-12-15 – 2025-12-14 | Test MAE<br>2025-12-15 – 2026-12-14 | Test rMAE |
 |---|---|---|---|
-| **LEAR + calendar + neighbour prices D-1 + weather** | n/a¹ | **19.7** | **0.58** |
+| **Ensemble: mean of LEAR and LightGBM (all inputs below)** | n/a¹ | **18.8** | **0.55** |
+| LEAR + calendar + neighbour prices D-1 + weather | n/a¹ | 19.7 | 0.58 |
+| LightGBM, same inputs | n/a¹ | 20.3 | 0.60 |
 | LEAR + calendar + weather | n/a¹ | 20.6 | 0.61 |
 | LEAR + calendar + neighbour prices D-1 | 17.4 | 22.0 | 0.65 |
 | LEAR + calendar | 17.9 | 22.8 | 0.67 |
@@ -30,6 +33,9 @@ before the validation year. The weather specification was fixed before the test 
 (no tuning), but the test year has now been used for four model comparisons; the daily
 live run (stage 4) will provide genuinely fresh out-of-sample data.
 
+* An equal-weight average of LEAR and LightGBM beats both (18.8 vs 19.7, DM p < 0.001),
+  although LightGBM alone is worse than LEAR: their errors are only partly correlated.
+  Equal weights mean nothing was fitted on the test year.
 * Weather forecasts (temperature in Stockholm/Gothenburg, 100 m wind in SE2, SE3 and
   DK/DE, all issued ≥ 48 h before delivery) give the largest gain so far: test MAE
   22.0 → 19.7 EUR/MWh (−11 %, DM p < 0.001).
@@ -65,6 +71,10 @@ checks that poisoning day D and later does not change any forecast.
 **Benchmarks.** D-1, D-7, mean of last 7 days and the standard EPF "weekday" naive
 (Mon/Sat/Sun use D-7, other days D-1; Nowotarski & Weron 2018), which is used as the
 rMAE reference.
+
+**LightGBM**: one global model over all hours in long format (hour, weekday, price lags,
+exogenous values for the hour and daily means), L1 loss on the same asinh-scaled target,
+re-trained daily on a 2-year window with fixed hyper-parameters.
 
 **LEAR** (Lago, De Ridder & De Schutter 2021): 24 hour-specific linear models on all
 24 prices of D-1, D-2, D-3, D-7 plus weekday dummies; prices are robustly
