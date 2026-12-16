@@ -7,7 +7,7 @@ honest, leakage-free evaluation.
 **Status:** stage 1 (price-only pipeline, naive benchmarks, LEAR) and stage 2a
 (calendar, neighbouring-zone prices, weather forecasts), a LightGBM + LEAR ensemble and
 stage 2b (ENTSO-E fundamentals: load forecast, nuclear output, hydro reservoirs, more
-neighbouring zones) done.
+neighbouring zones) and stage 2c (nuclear outages from REMIT UMMs, point-in-time) done.
 
 ## Results
 
@@ -16,13 +16,16 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 | Model | Validation MAE<br>2024-12-15 – 2025-12-14 | Test MAE<br>2025-12-15 – 2026-12-14 | Test rMAE |
 |---|---|---|---|
-| **Ensemble: mean of LEAR and LightGBM, all inputs incl. ENTSO-E** | n/a¹ | **18.4** | **0.54** |
+| **Ensemble, all inputs, nuclear as UMM outages known at gate closure** | n/a¹ | **18.3** | **0.54** |
+| Ensemble, all inputs, UMM outages *and* realised nuclear D-2 | n/a¹ | 18.4 | 0.54 |
+| Ensemble: mean of LEAR and LightGBM, all inputs incl. ENTSO-E (nuclear = realised D-2) | n/a¹ | 18.4 | 0.54 |
 | LEAR, all inputs incl. ENTSO-E | n/a¹ | 19.2 | 0.57 |
 | LightGBM, all inputs incl. ENTSO-E | n/a¹ | 20.4 | 0.60 |
 | Ensemble: mean of LEAR and LightGBM (inputs below, no ENTSO-E) | n/a¹ | 18.8 | 0.56 |
 | LEAR + calendar + neighbour prices D-1 + weather | n/a¹ | 19.7 | 0.58 |
 | LightGBM, same inputs | n/a¹ | 20.5 | 0.60 |
 | LEAR + calendar + weather | n/a¹ | 20.6 | 0.61 |
+| LEAR + calendar + neighbour prices D-1 + ENTSO-E, nuclear as UMM outages (no weather) | 17.3 | 21.0 | 0.62 |
 | LEAR + calendar + neighbour prices D-1 + ENTSO-E (no weather) | 17.3 | 21.1 | 0.62 |
 | LEAR + calendar + neighbour prices D-1 | 17.4 | 22.0 | 0.65 |
 | LEAR + calendar | 17.9 | 22.8 | 0.67 |
@@ -35,9 +38,22 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 ¹ The archive of past weather-forecast runs starts in March 2024, too late to train on
 before the validation year. The weather specification was fixed before the test run
-(no tuning), but the test year has now been used for five model comparisons; the daily
+(no tuning), but the test year has now been used for six rounds of model comparisons; the daily
 live run (stage 4) will provide genuinely fresh out-of-sample data.
 
+* **Nuclear outages (UMMs) give no measurable gain.** Replacing realised nuclear output
+  from D-2 by the unavailability announced in REMIT UMMs *as known at gate closure* leaves
+  the error unchanged: validation 17.27 → 17.26 (DM p = 0.93), test ensemble 18.36 → 18.28
+  (p = 0.37). Keeping both signals is no better (18.41). Even on the 115 days where the
+  announced availability differed by more than 500 MW from the last observed output
+  (a reactor tripping, returning or starting its annual outage), the gain is nil
+  (ensemble 17.96 → 17.90, p = 0.83). The UMM signal itself is good: it predicts
+  realised output better than D-2 on exactly those days (MAE 678 vs 837 MW). The price
+  impact is what is small: D-1 prices of SE3 and its neighbours already reflect ongoing
+  outages, and a 1 GW change in SE3 is absorbed by hydro and interconnectors in most
+  hours. We still use the UMM variant from here on: it was (marginally) best on the
+  validation year, needs no realised data with a publication lag, and is the input a
+  trading desk would actually use.
 * **ENTSO-E fundamentals** (SE3 day-ahead load forecast, nuclear output in SE3 and Finland,
   Swedish and Norwegian reservoir filling, D-1 prices of SE2, NO1 and FI) give a modest
   but real gain on top of weather: ensemble test MAE 18.8 → 18.4 EUR/MWh (−2.4 %,
@@ -72,6 +88,13 @@ live run (stage 4) will provide genuinely fresh out-of-sample data.
   motivation for stage 2 (fundamentals).
 
 ![MAE](reports/mae_test.png)
+![Nuclear UMMs](reports/nuclear_umm.png)
+
+*Left: the 2025 annual outage of Oskarshamn 3 was announced in 2021 for three weeks and
+extended 13 times to seven months. Using only the final revision would leak that
+knowledge into April. Right: available SE3 nuclear capacity as the model sees it
+(nominal minus announced outages, using only revisions published before 11:00 on D-1)
+against realised output.*
 ![Example](reports/example_test.png)
 
 ## Method
@@ -85,6 +108,18 @@ history back to 2016 has one consistent resolution. DST days are mapped to 24 ho
 before 12:00 CET. Prices for D-1 are known then (published on D-2). The backtest
 passes each model a history slice that ends at D-1, and `tests/test_no_leakage.py`
 checks that poisoning day D and later does not change any forecast.
+
+**Nuclear outages, point-in-time.** Producers must publish every planned or unplanned
+unavailability ≥ 100 MW as an Urgent Market Message (REMIT, EU 1227/2011); ENTSO-E
+republishes them (documents A77, production units: Vattenfall's Forsmark and Ringhals;
+A80, generation units: OKG's Oskarshamn 3 and Finnish units). Each update of an outage
+is a new revision. The list API only returns the latest revision, so
+`outages.py` downloads the full revision history of each of the 411 nuclear outages in
+SE3 and Finland since October 2022 (query by mRID) and, for delivery day D, uses for each
+outage the latest revision created before 11:00 CET on D-1 (one hour of margin before
+gate closure). Overlapping messages are capped at the plant's nominal capacity. The
+feature is the daily mean of announced unavailable MW in SE3 and in Finland.
+`tests/test_outages.py` checks that an extension published after the cutoff is not used.
 
 **Benchmarks.** D-1, D-7, mean of last 7 days and the standard EPF "weekday" naive
 (Mon/Sat/Sun use D-7, other days D-1; Nowotarski & Weron 2018), which is used as the
@@ -109,6 +144,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | Energinet Energi Data Service (`api.energidataservice.dk`) | SE3 day-ahead prices: `Elspotprices` (hourly, to 2025-09-30) + `DayAheadPrices` (15-min, from 2025-10-01) | no |
 | elprisetjustnu.se | cross-check (identical values on spot checks) | no |
 | ENTSO-E Transparency Platform (`entsoe-py`) | SE3 day-ahead load forecast, nuclear output (SE3, FI), reservoir filling (SE, NO), D-1 prices SE2/NO1/FI | yes (free) |
+| ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
 | Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
 | Open-Meteo Previous Runs API | weather forecasts issued ≥ 48 h before delivery (no leakage) | no |
 | `holidays` package | Swedish public holidays | no |
@@ -123,7 +159,8 @@ python -m pytest tests
 
 Set `ENTSOE_API_KEY` to include the ENTSO-E models (otherwise they are skipped).
 The first ENTSO-E download takes close to an hour (the API answers one month per
-request, ~15 s each); later runs read the cache in `data/`. The backtest itself takes
+request, ~15 s each); later runs read the cache in `data/`. The nuclear UMM history (all revisions) takes
+another ~45 minutes the first time. The backtest itself takes
 about 25 minutes on 4 cores.
 
 ## Layout
@@ -135,7 +172,9 @@ src/elprisprognos/evaluate.py  walk-forward backtest, metrics, DM test
 src/elprisprognos/calendar_features.py  Swedish holidays, bridge days
 src/elprisprognos/weather.py   leakage-free weather forecasts (Open-Meteo)
 src/elprisprognos/entsoe_data.py  ENTSO-E fundamentals aligned to gate closure
+src/elprisprognos/outages.py   nuclear outage UMMs, point-in-time (revision history)
 scripts/run_backtest.py        end-to-end run and plots
+scripts/plot_outages.py        nuclear UMM figure
 tests/                         leakage and DST tests
 ```
 
@@ -144,8 +183,15 @@ tests/                         leakage and DST tests
 * ENTSO-E wind/solar day-ahead forecasts are deliberately not used: they are only
   guaranteed to be published after gate closure. Wind enters through our own ≥ 48 h
   weather forecasts.
-* Nuclear enters as *realised* output two days back, not as announced outages (REMIT
-  UMMs). Planned outages known in advance would be a better signal; that is a next step.
+* UMM revision histories are fetched per outage over a one-year window around its latest
+  start date; for 0.5 % of outages some early revisions fall outside it (then the earliest
+  revision found is used from its publication time on, which is conservative).
+* ENTSO-E's `createdDateTime` is used as the publication time. UMMs normally reach the
+  public within an hour; the one-hour margin before gate closure covers that.
+* Only nuclear outages are used. Large hydro, CHP and transmission (interconnector)
+  outages are also published as UMMs and could matter more for price spikes; not yet tried.
+* Outages enter linearly as a daily mean; an interaction with tightness (low wind, high
+  load) might reveal effects that the linear model averages away.
 * The ENTSO-E load forecast is stored as currently published; if the TSO revised a
   forecast after gate closure the history may be slightly better than what was known in
   real time. One missing day at the source (2025-12-04) is filled with the forecast from
