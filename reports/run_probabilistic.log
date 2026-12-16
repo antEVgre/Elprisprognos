@@ -1,0 +1,26 @@
+validation: naive_empirical
+validation: lear_empirical
+validation: lear_empirical_asinh
+validation: lear_qra
+
+== validation ==
+                      pinball  cover50  width50  kupiec50_p  cover90  width90  kupiec90_p
+lear_empirical_asinh    6.602    0.496   28.204       0.429    0.895   79.634       0.128
+lear_qra                6.610    0.489   27.058       0.045    0.890   76.297       0.001
+lear_empirical          6.756    0.459   22.727       0.000    0.871   72.723       0.000
+naive_empirical        10.548    0.460   31.545       0.000    0.872  121.359       0.000
+DM (pinball), best vs others: {'lear_qra': (-0.25, 0.8024), 'lear_empirical': (-3.39, 0.0007), 'naive_empirical': (-8.01, 0.0)}
+test: naive_empirical
+test: ens_empirical
+test: ens_empirical_asinh
+test: ens_qra
+test: qra_lear_gbm
+
+== test ==
+                     pinball  cover50  width50  kupiec50_p  cover90  width90  kupiec90_p
+qra_lear_gbm           6.965    0.489   28.322       0.040    0.853   75.253         0.0
+ens_qra                6.985    0.487   28.509       0.016    0.863   76.730         0.0
+ens_empirical          7.035    0.454   24.265       0.000    0.845   67.817         0.0
+ens_empirical_asinh    7.078    0.500   31.153       1.000    0.885   88.496         0.0
+naive_empirical       13.254    0.455   42.388       0.000    0.841  126.587         0.0
+DM (pinball), best vs others: {'ens_qra': (-1.0, 0.3186), 'ens_empirical': (-0.65, 0.5143), 'ens_empirical_asinh': (-1.91, 0.0558), 'naive_empirical': (-9.16, 0.0)}

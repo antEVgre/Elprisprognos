@@ -7,7 +7,8 @@ honest, leakage-free evaluation.
 **Status:** stage 1 (price-only pipeline, naive benchmarks, LEAR) and stage 2a
 (calendar, neighbouring-zone prices, weather forecasts), a LightGBM + LEAR ensemble and
 stage 2b (ENTSO-E fundamentals: load forecast, nuclear output, hydro reservoirs, more
-neighbouring zones) and stage 2c (nuclear outages from REMIT UMMs, point-in-time) done.
+neighbouring zones), stage 2c (nuclear outages from REMIT UMMs, point-in-time) and
+stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) done.
 
 ## Results
 
@@ -87,6 +88,44 @@ live run (stage 4) will provide genuinely fresh out-of-sample data.
   price-only model cannot see the drivers behind a level shift. This is the main
   motivation for stage 2 (fundamentals).
 
+### Uncertainty intervals (stage 3)
+
+Quantiles 5 %, 10 %, …, 95 % for every hour, built on top of the point forecasts by learning
+the model's own error distribution over the last 182 days (all known before gate closure).
+Scored with the pinball loss averaged over the 19 quantiles (lower is better; it rewards
+both calibration and narrow intervals) and the coverage of the central 50 % and 90 % intervals.
+
+| Method | Val. pinball | Val. cover 50 / 90 % | Test pinball | Test cover 50 / 90 % | Test width 90 % |
+|---|---|---|---|---|---|
+| **Errors on asinh scale (chosen on validation)** | **6.60** | **49.6 / 89.5** | 7.08 | **50.0 / 88.5** | 88 |
+| QRA on LEAR and LightGBM | n/a | n/a | **6.97** | 48.9 / 85.3 | 75 |
+| QRA on one model | 6.61 | 48.9 / 89.0 | 6.99 | 48.7 / 86.3 | 77 |
+| Empirical errors | 6.76 | 45.9 / 87.1 | 7.04 | 45.4 / 84.5 | 68 |
+| Naive weekday + empirical errors | 10.55 | 46.0 / 87.2 | 13.25 | 45.5 / 84.1 | 127 |
+
+Validation uses the no-weather LEAR as base model, test the LEAR + LightGBM ensemble
+(UMM variant). Width in EUR/MWh.
+
+* Every method beats the naive benchmark clearly: pinball loss −37 % on validation and −47 % on
+  test (DM p < 0.001).
+* The method was chosen on the validation year *before* the test run: errors measured on an
+  asinh scale, so intervals widen when prices are high and narrow near zero (price errors
+  are strongly heteroscedastic). On test it is the best calibrated (50.0 % and 88.5 %
+  coverage) but its pinball loss is slightly higher than QRA's (7.08 vs 6.97, DM p = 0.06,
+  not significant at 5 %): QRA gives narrower intervals that cover too little (85 % instead
+  of 90 %). For a risk user (a battery bidding into the auction, a trader sizing a
+  position) honest coverage matters more than a marginally lower score, so the asinh
+  method stays the default.
+* Every method covers somewhat less than 90 % on test. The test year was more volatile than
+  the 182 days each forecast calibrates on; coverage varies by quarter between 85 % and
+  93 %. Misses are symmetric (6.1 % below the 5 % quantile, 5.5 % above the 95 %).
+* The Kupiec coverage test rejects 90 % coverage for all methods on test, but with 8,760
+  correlated hourly observations it rejects even small deviations; treat it as indicative.
+* QRA follows Nowotarski & Weron (2015); the empirical methods are a form of split
+  conformal prediction with a rolling calibration window.
+
+![Quantiles](reports/quantiles_test.png)
+
 ![MAE](reports/mae_test.png)
 ![Nuclear UMMs](reports/nuclear_umm.png)
 
@@ -154,6 +193,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 ```bash
 pip install -r requirements.txt
 python scripts/run_backtest.py          # downloads data to data/, writes reports/
+python scripts/run_probabilistic.py     # quantile forecasts (after run_backtest.py)
 python -m pytest tests
 ```
 
@@ -173,8 +213,11 @@ src/elprisprognos/calendar_features.py  Swedish holidays, bridge days
 src/elprisprognos/weather.py   leakage-free weather forecasts (Open-Meteo)
 src/elprisprognos/entsoe_data.py  ENTSO-E fundamentals aligned to gate closure
 src/elprisprognos/outages.py   nuclear outage UMMs, point-in-time (revision history)
+src/elprisprognos/probabilistic.py  quantile forecasts (empirical, asinh, QRA) + pinball/coverage
+src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/plot_outages.py        nuclear UMM figure
+scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 tests/                         leakage and DST tests
 ```
 
@@ -200,7 +243,10 @@ tests/                         leakage and DST tests
   regulation allows publication on the third working day after the week).
 * No direct gas (TTF) or CO2 (EUA) prices: no free source with daily history was found;
   their effect enters only through the German price.
-* Point forecasts only; no uncertainty intervals yet.
+* Quantiles are post-processed from point forecasts with a fixed 182-day window; they react
+  to a new volatility regime only as fast as the window fills. Intervals are per hour, so
+  they say nothing about the joint behaviour of hours (e.g. the daily spread a battery
+  trades on); that would need scenarios (e.g. a copula over hours).
 * Hourly averages hide the 15-minute shape after October 2025.
 * One validation year and one test year; results may differ in other regimes
   (e.g. the 2022 energy crisis).
