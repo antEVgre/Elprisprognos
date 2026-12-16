@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -27,7 +28,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from elprisprognos.data import load_matrix, data_quality_report  # noqa: E402
 from elprisprognos.evaluate import backtest, metrics, diebold_mariano  # noqa: E402
 from elprisprognos.calendar_features import calendar_features  # noqa: E402
-from elprisprognos.models import default_models  # noqa: E402
+from elprisprognos.models import GBM, LEAR, Ensemble, default_models  # noqa: E402
+from elprisprognos.entsoe_data import load_entsoe  # noqa: E402
 from elprisprognos.weather import load_weather  # noqa: E402
 
 WEATHER_START = "2024-03-08"  # first day with all lead-2 variables
@@ -61,6 +63,23 @@ def main() -> None:
     weather = load_weather(WEATHER_START, pd.Timestamp.now().strftime("%Y-%m-%d"),
                            ROOT / "data", refresh=args.refresh)
     all_models = default_models(calendar=calendar, neighbours=neighbours, weather=weather)
+
+    # ENTSO-E fundamentals (needs ENTSOE_API_KEY): load forecast, nuclear, hydro,
+    # and more neighbouring zones. Added on top of the best stage-2 inputs.
+    if os.environ.get("ENTSOE_API_KEY"):
+        ent = load_entsoe("2023-01-01", pd.Timestamp.now().strftime("%Y-%m-%d"),
+                          ROOT / "data", refresh=args.refresh)
+        daily_full = calendar.join(ent["daily"], how="left")
+        hourly_full = {**weather, **ent["hourly"]}
+        prices_full = {**neighbours, **ent["prices"]}
+        lear = LEAR(728, daily_exog=daily_full, hourly_exog=hourly_full, price_exog=prices_full,
+                    name="lear_full")
+        gbm = GBM(728, daily_exog=daily_full, hourly_exog=hourly_full, price_exog=prices_full,
+                  name="gbm_full_wx")
+        lear.name = "lear_full_wx"
+        all_models += [lear, gbm, Ensemble([lear, gbm], name="ens_full_wx")]
+    else:
+        print("ENTSOE_API_KEY not set: skipping ENTSO-E models")
     summary = {"data_quality": dq, "periods": PERIODS, "results": {}}
     for period, (start, end) in PERIODS.items():
         t0 = time.time()
