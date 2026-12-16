@@ -77,7 +77,12 @@ def main() -> None:
         gbm = GBM(728, daily_exog=daily_full, hourly_exog=hourly_full, price_exog=prices_full,
                   name="gbm_full_wx")
         lear.name = "lear_full_wx"
-        all_models += [lear, gbm, Ensemble([lear, gbm], name="ens_full_wx")]
+        # Same ENTSO-E inputs without weather: ENTSO-E history starts in 2023, early
+        # enough to train before the validation year, so this one can be judged on
+        # validation *before* looking at the test year.
+        lear_ent = LEAR(728, daily_exog=daily_full, hourly_exog=ent["hourly"],
+                        price_exog=prices_full, name="lear_728d_cal_nb_ent")
+        all_models += [lear_ent, lear, gbm, Ensemble([lear, gbm], name="ens_full_wx")]
     else:
         print("ENTSOE_API_KEY not set: skipping ENTSO-E models")
     summary = {"data_quality": dq, "periods": PERIODS, "results": {}}

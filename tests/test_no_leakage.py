@@ -55,3 +55,29 @@ def test_neighbour_prices_for_target_day_are_not_used(matrix):
     model_p = LEAR(300, price_exog={"SE4": poisoned})
     after = model_p.predict(matrix.loc[: day - pd.Timedelta(days=1)], day)
     np.testing.assert_allclose(before, after)
+
+
+def test_entsoe_features_respect_publication_lags(tmp_path):
+    """Nuclear output for D must come from D-2; a weekly reservoir value must not
+    be visible before the week has ended and been published (3rd working day)."""
+    from elprisprognos.entsoe_data import load_entsoe
+
+    idx = pd.date_range("2024-01-01", "2024-03-01", freq="1h", tz="UTC", inclusive="left")
+    days_local = idx.tz_convert("Europe/Stockholm").normalize().tz_localize(None)
+    marker = pd.Series(days_local.dayofyear.astype(float), index=idx)  # value = day of year
+    weeks = pd.date_range("2023-12-31 23:00", "2024-03-01", freq="7D", tz="UTC")
+    for name in ["load_fc_SE_3", "price_SE_2", "price_NO_1", "price_FI",
+                 "nuclear_SE_3", "nuclear_FI"]:
+        marker.rename("value").to_frame().to_parquet(tmp_path / f"entsoe_{name}.parquet")
+    for a in ["SE", "NO"]:
+        pd.Series(np.arange(len(weeks), dtype=float), index=weeks).rename("value") \
+            .to_frame().to_parquet(tmp_path / f"entsoe_reservoir_{a}.parquet")
+
+    ent = load_entsoe("2024-01-01", "2024-03-01", tmp_path)
+    d = pd.Timestamp("2024-02-15")
+    assert ent["daily"].loc[d, "nuclear_d-2_SE_3"] == (d - pd.Timedelta(days=2)).dayofyear
+    # week k starts on Monday weeks[k] (local); it ends 7 days later and is published
+    # at the earliest on the 3rd working day after, i.e. >= 9 days after week start + 7
+    visible = ent["daily"].loc[d, "reservoir_SE"]
+    week_start = weeks[int(visible)].tz_convert("Europe/Stockholm").tz_localize(None).normalize()
+    assert d >= week_start + pd.Timedelta(days=7 + 3)
