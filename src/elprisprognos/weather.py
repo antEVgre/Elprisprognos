@@ -101,3 +101,16 @@ def load_weather(start: str, end: str, cache_dir: Path | str = "data",
         s = raw[[f"{p}|{var}" for p in pts]].mean(axis=1)
         out[feat] = to_daily_matrix(s.dropna())
     return out
+
+
+def update_weather(start: str, end: str, cache_dir: Path | str = "data") -> None:
+    """Fetch [start, end] (lead-2 forecasts, end may be tomorrow) and merge into the cache."""
+    path = Path(cache_dir) / f"weather_lead{LEAD}.parquet"
+    if not path.exists():   # first run: load_weather downloads the full history
+        return
+    new = _download(start, end)
+    new.columns = [f"{a}|{b}" for a, b in new.columns]
+    old = pd.read_parquet(path)
+    new = new.dropna(how="all")
+    merged = pd.concat([old[~old.index.isin(new.index)], new]).sort_index()
+    merged.to_parquet(path)

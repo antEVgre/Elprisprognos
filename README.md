@@ -8,7 +8,8 @@ honest, leakage-free evaluation.
 (calendar, neighbouring-zone prices, weather forecasts), a LightGBM + LEAR ensemble and
 stage 2b (ENTSO-E fundamentals: load forecast, nuclear output, hydro reservoirs, more
 neighbouring zones), stage 2c (nuclear outages from REMIT UMMs, point-in-time) and
-stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) done.
+stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) done. Stage 4, a
+daily live forecast with a dashboard, runs on GitHub Actions (see *Live forecast*).
 
 ## Results
 
@@ -136,6 +137,30 @@ knowledge into April. Right: available SE3 nuclear capacity as the model sees it
 against realised output.*
 ![Example](reports/example_test.png)
 
+## Live forecast
+
+Every morning before gate closure a GitHub Actions job
+([`daily_forecast.yml`](.github/workflows/daily_forecast.yml)) refreshes the last three
+weeks of every source, re-estimates the ensemble, forecasts tomorrow with 5–95 %
+quantiles and commits the result to [`live/`](live/):
+
+* `live/forecasts.parquet`: every forecast with its issue time. Seeded with the test-year
+  backtest so that the quantiles have 182 days to calibrate on. Only forecasts issued
+  before 12:00 CET on D-1 are labelled `live`; anything made later (e.g. a manual re-run)
+  is `backfill` and kept out of the live track record.
+* `live/dashboard.html`: tomorrow's forecast with intervals, the last 14 days against
+  outcomes, and the track record (MAE, naive MAE, interval coverage) for live forecasts
+  next to the backtest.
+
+```bash
+python scripts/forecast_live.py                    # forecast tomorrow
+python scripts/forecast_live.py --day 2026-12-17 --no-update
+```
+
+The job needs the repository secret `ENTSOE_API_KEY`. The live track record is the only
+evaluation that no modelling choice can have been tuned on; it will be reported once it
+covers a few months.
+
 ## Method
 
 **Target.** Hourly average day-ahead price per local (Europe/Stockholm) delivery day.
@@ -218,6 +243,10 @@ src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
+scripts/forecast_live.py       daily live forecast (incremental data update + forecast)
+scripts/build_dashboard.py     live/dashboard.html
+src/elprisprognos/live.py      live forecast store, gate-closure timing, scorecard
+.github/workflows/             daily schedule
 tests/                         leakage and DST tests
 ```
 
