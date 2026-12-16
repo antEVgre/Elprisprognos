@@ -74,8 +74,10 @@ class LEAR(Model):
       * ``daily_exog``  DataFrame indexed by delivery day, one value per day
                         (e.g. holiday flags); the value for D is used.
       * ``hourly_exog`` dict name -> DataFrame (delivery day x hour 0..23), e.g.
-                        a weather *forecast*; all 24 values of D and of D-1 are used,
-                        as in the LEAR of Lago et al. (2021).
+                        a weather *forecast*; all 24 values of D are used (Lago et
+                        al. 2021 also use D-1; dropped here to keep the feature count
+                        well below the number of training days, since the forecast
+                        archive only starts in March 2024).
       * ``price_exog``  dict name -> (day x hour) price matrix of another bidding
                         zone. These clear in the *same* auction as SE3, so only
                         D-1 and earlier are known: all 24 values of D-1 are used,
@@ -115,7 +117,7 @@ class LEAR(Model):
             x = frame.reindex(days).to_numpy(dtype=float)
             mu, sd = np.nanmean(x[:n_train]), np.nanstd(x[:n_train]) or 1.0
             x = (x - mu) / sd
-            parts += self._lagged(x, idx, (0, 1))
+            parts += self._lagged(x, idx, (0,))
         return parts
 
     def predict(self, history, target_day):

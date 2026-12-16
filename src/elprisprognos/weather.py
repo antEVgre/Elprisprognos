@@ -19,6 +19,7 @@ Points are chosen for what drives SE3 prices:
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -44,7 +45,15 @@ FEATURES = {
 }
 
 
-def _download(start: str, end: str) -> pd.DataFrame:
+def _download(start: str, end: str, chunk_days: int = 90) -> pd.DataFrame:
+    """Download in chunks; long multi-location responses tend to get cut off."""
+    edges = list(pd.date_range(start, end, freq=f"{chunk_days}D")) + [pd.Timestamp(end) + pd.Timedelta(days=1)]
+    parts = [_download_chunk(a.strftime("%Y-%m-%d"), (b - pd.Timedelta(days=1)).strftime("%Y-%m-%d"))
+             for a, b in zip(edges[:-1], edges[1:])]
+    return pd.concat(parts).sort_index()
+
+
+def _download_chunk(start: str, end: str) -> pd.DataFrame:
     names = list(POINTS)
     variables = sorted({v for v, _ in FEATURES.values()})
     params = {
@@ -56,7 +65,15 @@ def _download(start: str, end: str) -> pd.DataFrame:
         "timezone": "GMT",
         "wind_speed_unit": "ms",
     }
-    r = requests.get(API, params=params, timeout=300)
+    for attempt in range(5):
+        try:
+            r = requests.get(API, params=params, timeout=120)
+            if r.status_code not in (429, 502, 503):
+                break
+        except requests.exceptions.RequestException:
+            if attempt == 4:
+                raise
+        time.sleep(5 * 2 ** attempt)
     r.raise_for_status()
     payload = r.json()
     if isinstance(payload, dict):  # a single location comes back as an object

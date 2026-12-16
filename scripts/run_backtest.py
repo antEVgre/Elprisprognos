@@ -28,7 +28,9 @@ from elprisprognos.data import load_matrix, data_quality_report  # noqa: E402
 from elprisprognos.evaluate import backtest, metrics, diebold_mariano  # noqa: E402
 from elprisprognos.calendar_features import calendar_features  # noqa: E402
 from elprisprognos.models import default_models  # noqa: E402
+from elprisprognos.weather import load_weather  # noqa: E402
 
+WEATHER_START = "2024-03-08"  # first day with all lead-2 variables
 NEIGHBOURS = ["SE4", "NO2", "DK1", "DK2", "DE"]
 
 PERIODS = {
@@ -53,10 +55,16 @@ def main() -> None:
     # Neighbouring zones available from Energinet without a key. Only their D-1
     # prices are used by the models (they clear in the same auction as SE3).
     neighbours = {a: load_matrix(a, ROOT / "data", refresh=args.refresh) for a in NEIGHBOURS}
-    models = default_models(calendar=calendar, neighbours=neighbours)
+    # Weather forecasts (lead >= 48 h). Open-Meteo's archive of past runs starts
+    # in March 2024, so weather models are only evaluated on the test period:
+    # the validation year would leave too few training days.
+    weather = load_weather(WEATHER_START, pd.Timestamp.now().strftime("%Y-%m-%d"),
+                           ROOT / "data", refresh=args.refresh)
+    all_models = default_models(calendar=calendar, neighbours=neighbours, weather=weather)
     summary = {"data_quality": dq, "periods": PERIODS, "results": {}}
     for period, (start, end) in PERIODS.items():
         t0 = time.time()
+        models = [mod for mod in all_models if period == "test" or "_wx" not in mod.name]
         fc = backtest(models, m, start, end)
         fc.to_parquet(out / f"forecasts_{period}.parquet")
         tbl = metrics(fc)

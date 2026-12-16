@@ -5,7 +5,7 @@ in bidding zone **SE3** (Stockholm/central Sweden), built step by step with an
 honest, leakage-free evaluation.
 
 **Status:** stage 1 (price-only pipeline, naive benchmarks, LEAR) and stage 2a
-(calendar effects and neighbouring-zone prices) done; weather forecasts next.
+(calendar effects, neighbouring-zone prices, weather forecasts) done; ENTSO-E fundamentals next.
 
 ## Results
 
@@ -14,7 +14,9 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 | Model | Validation MAE<br>2024-12-15 – 2025-12-14 | Test MAE<br>2025-12-15 – 2026-12-14 | Test rMAE |
 |---|---|---|---|
-| **LEAR + calendar + neighbour prices D-1** | **17.4** | **22.0** | **0.65** |
+| **LEAR + calendar + neighbour prices D-1 + weather** | n/a¹ | **19.7** | **0.58** |
+| LEAR + calendar + weather | n/a¹ | 20.6 | 0.61 |
+| LEAR + calendar + neighbour prices D-1 | 17.4 | 22.0 | 0.65 |
 | LEAR + calendar | 17.9 | 22.8 | 0.67 |
 | LEAR, 2-year window (price only) | 18.0 | 22.9 | 0.68 |
 | LEAR, 1-year window | 18.3 | 23.1 | 0.68 |
@@ -23,6 +25,14 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 | Mean of last 7 days | 28.0 | 33.5 | 0.99 |
 | Naive: D-7 | 34.9 | 40.9 | 1.21 |
 
+¹ The archive of past weather-forecast runs starts in March 2024, too late to train on
+before the validation year. The weather specification was fixed before the test run
+(no tuning), but the test year has now been used for four model comparisons; the daily
+live run (stage 4) will provide genuinely fresh out-of-sample data.
+
+* Weather forecasts (temperature in Stockholm/Gothenburg, 100 m wind in SE2, SE3 and
+  DK/DE, all issued ≥ 48 h before delivery) give the largest gain so far: test MAE
+  22.0 → 19.7 EUR/MWh (−11 %, DM p < 0.001).
 * Adding the D-1 prices of SE4, NO2, DK1, DK2 and Germany lowers test MAE by 3.5 % and the
   bias from −8.2 to −5.3 EUR/MWh; the gain is significant (DM p = 0.002). The German price
   carries gas and CO2 cost information, which has no free daily history of its own.
