@@ -1,0 +1,360 @@
+# Genomgång av koden: vad vi har byggt och varför
+
+Det här dokumentet går igenom systemet från datakällorna till prognosen som publiceras varje morgon. Det är skrivet för dig som ska kunna förklara varje val i en intervju, så tyngdpunkten ligger på **marknadsmekanismer och metodval**, inte på Python. Hänvisningar som `models.py:132` pekar på fil och rad i `main` (filerna under `src/elprisprognos/` om inget annat anges).
+
+Läs gärna med koden öppen bredvid. Föreslagen läsordning står sist i varje avsnitt.
+
+---
+
+## 0. Den stora bilden
+
+**Frågan systemet svarar på:** vad blir SE3:s day-ahead-pris för var och en av morgondagens 24 timmar, och hur säkra är vi?
+
+**När frågan ställs:** på dag D-1, före kl. 12:00 CET. Det är då budgivningen i den gemensamma europeiska day-ahead-auktionen (SDAC) stänger. Kl. 12:00 kör Euphemia-algoritmen, som matchar alla köp- och säljbud i Europa samtidigt och tar hänsyn till överföringskapaciteten mellan elområdena (i Norden flow-based sedan hösten 2024). Resultatet publiceras runt 12:45. Alla elområden som hamnar i samma "pris-ö" får samma pris; när en förbindelse är fullt utnyttjad skiljer sig priserna åt. Varje område får ett **marginalpris** (pay-as-clear): det dyraste budet som behövs för att täcka efterfrågan sätter priset för alla.
+
+Det sista är nyckeln till hela projektet. Priset i SE3 bestäms av *vilket kraftslag som är marginellt* en viss timme:
+
+| Situation | Marginell produktion | Typiskt pris |
+|---|---|---|
+| Blåsigt, milt, mycket vatten | vind, kärnkraft, vatten med lågt vattenvärde | nära noll, ibland negativt |
+| Normal vinterdag | vattenkraft prissatt efter sitt vattenvärde | mellannivå |
+| Kallt, vindstilla, export till kontinenten full | import från/koppling till DE, DK, där gas eller kol är marginell | högt |
+
+Vattenkraften förtjänar en extra mening eftersom den är ny för många med fjärrvärmebakgrund: vatten i ett magasin kostar inget att köra *nu*, men det kan bara användas en gång. Producenten budar därför in det till sitt **vattenvärde**, alltså det förväntade framtida priset hen avstår. Därför påverkar magasinsfyllnad och förväntningar om kontinentens priser även timmar där vatten är marginellt.
+
+**Kedjan i koden:**
+
+```
+datakällor ──► (dag × timme)-matriser ──► features justerade till vad som var känt kl. 12 D-1
+                                                     │
+                       ┌─────────────────────────────┼───────────────────────────┐
+                       ▼                             ▼                           ▼
+                 naiva riktmärken                  LEAR                      LightGBM
+                       │                             └───────── medel ──────────┘
+                       │                                          │
+                       └──────── walk-forward-backtest ◄──────────┤
+                                 (validering, test, DM-test)      ▼
+                                                        kvantiler (osäkerhetsband)
+                                                                  │
+                                                     daglig körning i GitHub Actions
+                                                                  ▼
+                                                      live/forecasts.parquet + dashboard
+```
+
+---
+
+## 1. Målvariabeln: en (dag × timme)-matris
+
+`data.py` hämtar SE3-priser från Energinets öppna API (`data.py:26`), som återpublicerar Nord Pools resultat utan nyckel. Två saker är värda att förstå:
+
+* **15-minutersmarknaden.** Sedan leveransdag 2025-10-01 handlas day-ahead i 15-minutersperioder (MTU). Koden syr ihop det gamla timdatasetet och det nya kvartsdatasetet vid `cutover` (`data.py:51`) och tar timmedel (`data.py:77`). Det ger en enhetlig historik tillbaka till 2016, men döljer kvartsprofilen inom timmen. Det står som begränsning i README.
+* **Sommartid.** En leveransdag har 23 eller 25 timmar två gånger per år. `to_daily_matrix` (`data.py:69-89`) gör alltid 24 kolumner: dubbeltimmen på hösten medelvärdesbildas, den saknade på våren interpoleras (`data.py:86`). Det är standard i litteraturen (Lago m.fl. 2021) och gör att "timme 8 på dag D" alltid betyder samma sak. Testet `test_dst_days_have_24_hours` (`tests/test_no_leakage.py:40`) skyddar detta.
+
+Varför en matris och inte en lång tidsserie? Därför att problemet *är* 24 samtidiga prognoser som görs vid samma tidpunkt med samma information. Timme 23 på D är inte "längre fram" än timme 0, båda bestäms i samma auktion.
+
+**Läs:** `data.py:48-100`.
+
+---
+
+## 2. Läckskyddet: den viktigaste delen
+
+Varje siffra som går in i modellen för leveransdag D måste ha varit **publicerad före kl. 12 på D-1**. Bryter man mot det blir backtesten för bra och modellen värdelös i drift. Det är också det första en erfaren analytiker granskar i ett prognossystem.
+
+Tabellen sammanfattar vad varje källa får bidra med (detaljerna står i `entsoe_data.py:9-15`):
+
+| Data | När publiceras den? | Vad vi använder för dag D | Var i koden |
+|---|---|---|---|
+| SE3-pris | D-1:s pris publiceras ~12:45 på D-2 | D-1, D-2, D-3, D-7 | `models.py:93`, `models.py:138` |
+| Grannområdenas priser (SE2, SE4, NO1, NO2, FI, DK1, DK2, DE) | i **samma** auktion som SE3 för D | bara D-1 | `models.py:113`, `models.py:210` |
+| Väderprognos | körningar fyra gånger per dygn | körning gjord **≥ 48 h** före leveranstimmen | `weather.py:31`, `weather.py:62` |
+| Lastprognos SE3 (ENTSO-E) | senast 2 h före gate closure | prognosen för D | `entsoe_data.py:116-129` |
+| Faktisk kärnkraftsproduktion | ~1 h efter drifttimmen | dygnsmedel för D-2 | `entsoe_data.py:135-138` |
+| Magasinsfyllnad SE, NO | veckovis, 3:e arbetsdagen efter veckan | med 17 dagars fördröjning | `entsoe_data.py:140-145` |
+| Kärnkraftsavbrott (UMM) | löpande, varje ändring är en ny revision | senaste revision skapad före 11:00 D-1 | `outages.py:223-261` |
+| Gaspris TTF (PR #5, ej i main) | stängningskurs på kvällen | senaste stängning **på eller före D-2** | `gas.py:78` i PR #5 |
+| Vind-/solprognos från ENTSO-E | 18:00 D-1, *efter* auktionen | **används inte** | `entsoe_data.py:17-19` |
+
+Fyra av dessa är värda en närmare titt, eftersom de visar olika sorters läckor.
+
+**a) Grannpriser: samma auktion.** Det är lockande att använda Tysklands pris för D, det förklarar mycket av SE3:s pris. Men det sätts i samma körning av Euphemia och är alltså okänt när du lägger ditt bud. Därför `self._lagged(x, idx, (1,))` med kommentaren "D-1 only" (`models.py:113`). Testet `test_neighbour_prices_for_target_day_are_not_used` (`tests/test_no_leakage.py:48-57`) sätter grannpriset för D till 10⁶ och kräver att prognosen inte ändras.
+
+**b) Väder: det vanliga arkivet läcker.** De flesta "historiska prognos"-arkiv syr ihop den *senaste* körningen för varje timme, alltså prognoser gjorda några timmar före leverans. Open-Meteos Previous Runs API ger i stället `variabel_previous_day2`, värdet från körningen två dygn före (`weather.py:1-12`). Det är konservativt: en verklig handlare har en körning från samma morgon (D-1), upp till ungefär ett och ett halvt dygn färskare. Våra resultat underskattar alltså vädrets värde något. Ett bra exempel på att välja den försiktiga sidan när man är osäker.
+
+**c) Kärnkraftsavbrott: revisioner.** Enligt REMIT (EU 1227/2011) måste varje otillgänglighet ≥ 100 MW publiceras som ett Urgent Market Message. Varje förlängning eller ändring blir en *ny revision* av samma meddelande. ENTSO-E:s list-API ger bara senaste revisionen. Om man använder den läcker man: Oskarshamn 3:s revision 2025 aviserades som tre veckor och förlängdes 13 gånger till sju månader (`outages.py:21-29`, figuren `reports/nuclear_umm.png`). En modell som tränas på slutversionen "vet" redan i april att reaktorn står till november.
+
+Därför laddar `download_nuclear_umm` ner hela revisionshistoriken per avbrott (`outages.py:131-186`), och `known_unavailability` väljer för varje leveransdag den senaste revision som skapats före 11:00 D-1 (`outages.py:240-245`). Annullerade meddelanden räknas som inget avbrott (`outages.py:245`), och överlappande meddelanden för samma anläggning kapas vid dess nominella effekt (`outages.py:260`). Testet `test_extension_published_after_cutoff_is_not_used` (`tests/test_outages.py:22-33`) bygger ett påhittat fall där en förlängning publiceras kl. 14 och kontrollerar att den inte syns dagen efter.
+
+**d) Magasin: publiceringsregler.** Fyllnadsgraden stämplas med veckans start men får publiceras först tredje arbetsdagen efter veckans slut. Koden behandlar värdet som känt 17 dagar efter veckostart (`entsoe_data.py:144`), med marginal.
+
+**Hur vet vi att det håller?** Två sätt:
+
+1. **Strukturellt.** Backtesten skickar bara historik *till och med D-1* till modellen (`evaluate.py:15`). Modellen kan inte titta på det den ska gissa.
+2. **Förgiftningstest.** `test_forecast_ignores_target_and_future` (`tests/test_no_leakage.py:26-37`) sätter alla priser från D och framåt till 10⁶ och kräver identiska prognoser. Det är ett enkelt men kraftfullt mönster: *ändra framtiden och se att inget händer*.
+
+En känd svaghet som står i README: ENTSO-E:s lastprognos lagras som den ser ut i dag. Om TSO:n reviderat en prognos efter auktionen är historiken lite bättre än vad som var känt i realtid.
+
+**Läs:** `entsoe_data.py:1-20`, `outages.py:1-34` och `223-261`, `tests/test_no_leakage.py`, `tests/test_outages.py`.
+
+---
+
+## 3. Features: vad driver priset, och hur kommer det in i modellen
+
+`pipeline.py:21-86` samlar ihop allt och bygger modelluppsättningen. Grupperat efter vad det fångar:
+
+| Grupp | Fångar | Kod |
+|---|---|---|
+| Prislagg D-1, D-2, D-3, D-7 (alla 24 timmar) | nuvarande "tillstånd": bränslepriser, vattenläge, avbrott som pågår, veckomönster | `models.py:93`, `models.py:138` |
+| Veckodag | lägre last på helger | `models.py:138` (`np.eye(7)`) |
+| Svensk kalender | helgdagar, klämdagar, julperioden | `calendar_features.py:28-52` |
+| Grannpriser D-1 | var Sverige står relativt kontinenten och Norge; Tysklands pris bär gas- och CO₂-kostnaden | `pipeline.py:18`, `entsoe_data.py:32` |
+| Temperatur Stockholm/Göteborg | uppvärmningslast (Sverige har mycket eluppvärmning) | `weather.py:41` |
+| Vind 100 m i SE2, SE3, DK/Nordtyskland | utbud med marginalkostnad noll, i Sverige och i de områden SE3 kopplas mot | `weather.py:42-44` |
+| Lastprognos SE3 | efterfrågan, enligt Svenska kraftnät | `entsoe_data.py:116` |
+| Kärnkraft SE3 och FI | basutbud ~6,9 GW i SE3 | `entsoe_data.py:135`, `pipeline.py:60-83` |
+| Magasinsfyllnad SE och NO | vattenvärdet | `entsoe_data.py:140` |
+
+Ett mönster värt att lägga märke till: **laggarna är "tillstånd", vädret är "nyheter".** Gårdagens pris innehåller redan det mesta som rör sig långsamt (gaspris, vattenläge, en reaktor som stått i en vecka). Det som kan ändras mellan i dag och i morgon, och som inte syns i i dag, är främst vädret. Det förklarar resultaten i avsnitt 8.
+
+**Läs:** `pipeline.py`, `calendar_features.py`, `weather.py:14-45`.
+
+---
+
+## 4. Modellerna
+
+Alla modeller har samma gränssnitt: `predict(history, target_day) -> 24 priser` (`models.py:20-24`). Det gör att backtesten, ensemblen och livekörningen kan behandla dem lika.
+
+### 4.1 Naiva riktmärken (`models.py:30-61`)
+
+* **D-1:** i morgon blir som i dag.
+* **D-7:** samma veckodag förra veckan.
+* **Medel av 7 dagar.**
+* **Veckodagsregeln** (Nowotarski & Weron 2018): måndag, lördag och söndag tar D-7, övriga dagar D-1. Det här är standardreferensen i forskningen om elprisprognoser (EPF) och nämnaren i **rMAE**.
+
+Varför bry sig? Ett MAE på 18 EUR/MWh säger ingenting ensamt. Teståret hade medelpris 81 EUR/MWh och valideringsåret 46, så absoluta fel går inte att jämföra mellan perioder. rMAE = MAE / MAE(veckodagsregeln) gör det. Den första frågan en rekryterare ställer om en prognosmodell är "slår den naivt?".
+
+### 4.2 LEAR (`models.py:67-159`)
+
+LEAR (Lasso Estimated AutoRegressive, Lago, De Ridder & De Schutter 2021) är det öppna standardriktmärket i EPF-litteraturen. Det är tre idéer ihop:
+
+**1. 24 separata linjära modeller, en per leveranstimme** (`models.py:155-158`). Timme 3 och timme 18 har olika dynamik: natten styrs av vind och baslast, kvällstoppen av last och import. Men *varje* timmodell får alla 24 timmar från D-1, D-2, D-3 och D-7 som input (96 variabler, `models.py:138`), så timme 18 kan använda gårdagens kväll *och* gårdagens natt. I litteraturen kallas det "multivariat" ramverk, till skillnad från att modellera en lång timserie.
+
+**2. Robust standardisering och asinh-transform** (`models.py:132-135`):
+
+```
+z = asinh( (pris − median) / MAD )
+```
+
+Varför detta och inte log eller inget alls?
+
+* **Inget alls:** elpriser har tunga svansar. En enstaka timme på 800 EUR/MWh dominerar en kvadratisk förlustfunktion och drar alla koefficienter.
+* **log:** fungerar inte, SE3 har negativa priser och priser nära noll.
+* **asinh(x)** är ≈ x för små |x| och ≈ sign(x)·ln(2|x|) för stora. Efter standardisering hamnar "normala" priser i det linjära området och spikar komprimeras logaritmiskt, oavsett tecken. Uniejewski, Weron & Ziel (2018) jämförde många sådana transformer, och asinh hörde till de bästa.
+* **Median och MAD** i stället för medel och standardavvikelse, eftersom de inte påverkas av spikarna man försöker tämja.
+
+Prognosen görs i z-rummet och transformeras tillbaka med `sinh(...) * mad + med` (`models.py:159`). Notera att grannområdenas priser transformeras med **SE3:s** median och MAD (`models.py:112`). Fundera på varför (övning 1).
+
+**3. Lasso med straff valt via AIC** (`models.py:157`). Med 96 prislagg + 7 veckodagar + 24 värden per väderserie + grannpriser + dagliga variabler blir det runt 300 features, och de är starkt korrelerade (timme 7 och 8 i går säger nästan samma sak). Med ~728 träningsdagar behövs regularisering:
+
+* **Lasso** (L1) krymper koefficienter och sätter många till exakt noll. Det ger variabelselektion per timme och en tolkningsbar modell. Ridge (L2) krymper men behåller allt. Lago m.fl. rekommenderar Lasso-varianten som linjärt standardriktmärke.
+* **`LassoLarsIC(criterion="aic")`** räknar hela regulariseringsvägen med LARS och väljer straffet λ som minimerar AIC *på träningsdatan*. Alternativet vore korsvalidering, men det är långsamt (modellen skattas om 24 gånger per dag i 730 dagar) och knepigt att göra rätt på tidsserier. Framför allt betyder AIC att **ingen hyperparameter justeras mot valideringen eller testet**.
+
+Modellen skattas om från början varje dag på ett rullande fönster om 728 dagar (`pipeline.py:48`). Två år var något bättre än ett, men skillnaden var inte signifikant (README).
+
+Två praktiska detaljer: dagar med saknad exogen data tas bort ur träningen (`models.py:145-148`), men saknas något för *prognosdagen* kastas ett fel i stället för att gissa. Alla features standardiseras på träningsfönstret innan Lasso (`models.py:150-152`), annars skulle straffet bero på enheten (MW mot m/s).
+
+### 4.3 LightGBM (`models.py:162-231`)
+
+Gradient-boostade beslutsträd, med samma information som LEAR men organiserade annorlunda:
+
+* **En global modell för alla timmar i långt format**: en rad per (dag, timme), med timmen som en feature (`models.py:186-212`). Träden kan då lära sig interaktioner som "vind betyder mer på natten" eller "kyla betyder mer på vardagar" utan att du specificerar dem.
+* **Extra sammanfattningar av D-1**: medel, min, max och sista timmen (`models.py:202`).
+* **L1-förlust** (`objective="l1"`, `models.py:229`) på samma asinh-skala. L1 skattar medianen och är robust mot spikar, och MAE är det mått vi utvärderar på.
+* **Fasta hyperparametrar** (`models.py:173-175`): 400 träd, inlärningstakt 0,03. De är rimliga standardvärden och inte trimmade mot data. Det är ett medvetet val för att inte fuska med teståret, men det betyder att LightGBM troligen kan bli lite bättre.
+
+Svagheten är att träd **inte kan extrapolera**: de förutsäger aldrig ett pris utanför vad de sett i träningen. Om teståret har högre nivå än de två föregående åren blir LightGBM för låg. LEAR, som är linjär, kan följa med.
+
+### 4.4 Ensemble (`models.py:234-242`)
+
+Ett rakt medelvärde av LEAR och LightGBM. Ensemblen slår båda (18,8 mot 19,7 för LEAR, DM p < 0,001), fast LightGBM ensam är sämre än LEAR. Förklaringen är att deras fel bara är delvis korrelerade: när den linjära modellen missar en icke-linjär effekt fångar träden den ofta, och när träden inte kan extrapolera drar LEAR upp. Medelvärdet av två delvis oberoende fel har lägre varians.
+
+**Lika vikter** är ett aktivt val. Att skatta vikterna skulle kräva data, och skattade man dem på teståret vore resultatet inte längre ärligt.
+
+**Läs:** hela `models.py`. Det är den viktigaste filen.
+
+---
+
+## 5. Utvärdering
+
+### 5.1 Walk-forward-backtest (`evaluate.py:13-33`)
+
+För varje dag i utvärderingsperioden: ge modellen historiken fram till D-1, skatta om, prognostisera D. Precis som i drift. Dagarna är oberoende av varandra och körs därför parallellt (`evaluate.py:32`).
+
+### 5.2 Validering och test (`scripts/run_backtest.py:31-34`)
+
+* **Validering** 2024-12-15 – 2025-12-14: här jämförs och väljs modeller.
+* **Test** 2025-12-15 – 2026-12-14: ska bara användas för att rapportera.
+
+Ärligt sagt har teståret inte hållits helt orört. Väderarkivet börjar i mars 2024, för sent för att träna inför valideringsåret, så alla vädermodeller kunde bara utvärderas på test (`scripts/run_backtest.py:52` hoppar över `_wx`-modeller på validering). Specifikationen var fixerad i förväg, men teståret har sedan använts i flera omgångar jämförelser (väder, ENTSO-E, UMM, gas). Varje gång man väljer något efter att ha sett testresultatet läcker lite information från testet in i modellvalet. README säger detta öppet. Därför är **liveprognoserna** (avsnitt 7) den enda utvärderingen som inget val kan ha anpassats mot.
+
+### 5.3 Mått (`evaluate.py:36-52`)
+
+* **MAE**: det huvudsakliga måttet, i EUR/MWh.
+* **RMSE**: straffar stora fel hårdare.
+* **rMAE**: MAE relativt veckodagsregeln, jämförbart mellan perioder.
+* **Bias**: medelfelet. Ett negativt bias betyder att modellen underskattar.
+* **Inte MAPE**: med priser nära noll exploderar procentfel (`evaluate.py:39-40`).
+
+### 5.4 Diebold–Mariano-test (`evaluate.py:55-74`)
+
+Är 18,3 verkligen bättre än 18,8, eller är det slump? DM-testet räknar dagliga förlustskillnader d_t = MAE_A(dag t) − MAE_B(dag t) och testar om medelvärdet är noll.
+
+* Felen aggregeras **per dag** (`evaluate.py:64-65`), eftersom de 24 timmarna i ett dygn sätts i samma auktion och deras fel är starkt korrelerade. Att behandla 8 760 timmar som oberoende observationer skulle ge falskt små p-värden.
+* Kvarvarande autokorrelation mellan dagar hanteras med en Newey–West-varians med 7 dagars lagg (`evaluate.py:69-72`), eftersom fel tenderar att komma i perioder (en kall vecka, ett långt avbrott).
+
+Det här är en av de saker som skiljer ett seriöst prognosarbete från en Kaggle-notebook: varje förbättring i README anges med p-värde.
+
+### 5.5 Resultat i korthet (test, EUR/MWh)
+
+| Modell | MAE | rMAE |
+|---|---|---|
+| Veckodagsregeln | 33,8 | 1,00 |
+| D-1 | 32,3 | 0,95 |
+| LEAR, bara priser | 22,9 | 0,68 |
+| + kalender + grannpriser | 22,0 | 0,65 |
+| + väder | 19,7 | 0,58 |
+| Ensemble LEAR + LightGBM | 18,8 | 0,56 |
+| + ENTSO-E och UMM | **18,3** | **0,54** |
+
+Den största enskilda förbättringen kom från att gå från naivt till LEAR (−30 %). Den näst största från väder (−11 %).
+
+**Läs:** `evaluate.py`, `scripts/run_backtest.py`, tabellen i `README.md`.
+
+---
+
+## 6. Osäkerhetsband (`probabilistic.py`)
+
+En punktprognos säger "45 EUR/MWh". En handlare eller en batterioptimerare vill veta om det är 45 ± 5 eller 45 ± 40. Systemet tar fram kvantilerna 5 %, 10 %, …, 95 % för varje timme (`probabilistic.py:30`).
+
+Alla metoder är **efterbehandling** av punktprognoserna: de lär sig hur modellens egna fel har sett ut de senaste 182 dagarna före D (`probabilistic.py:87-89`), och alla de dagarnas utfall var kända före gate closure. Tre metoder jämfördes (`probabilistic.py:43-67`):
+
+1. **Empiriska fel** (`probabilistic.py:49-51`): prognos + empiriska kvantiler av gamla fel för samma timme. Det är en form av *split conformal prediction* med rullande kalibreringsfönster.
+2. **Fel på asinh-skala** (`probabilistic.py:52-56`): samma sak, men felen mäts efter asinh-transform och transformeras tillbaka runt den nya prognosen. Effekten är att bandet blir **brett när priset är högt och smalt nära noll**. Det stämmer med verkligheten: ett fel på 30 EUR/MWh är vanligt en dyr vinterkväll och osannolikt en blåsig natt på 2 EUR/MWh. Statistikerns ord är att felen är *heteroskedastiska*.
+3. **QRA**, Quantile Regression Averaging (Nowotarski & Weron 2015, `probabilistic.py:57-64`): per timme och kvantil, en linjär kvantilregression av utfallet på en eller flera punktprognoser.
+
+Efteråt sorteras kvantilerna per rad så att de aldrig korsar varandra (`probabilistic.py:67`).
+
+**Hur bedömer man ett band?**
+
+* **Pinball-förlust** (`probabilistic.py:110-118`): för kvantil τ straffas ett utfall över kvantilen med τ·fel och under med (1−τ)·fel. Medel över många kvantiler approximerar CRPS. Den belönar både **kalibrering** (90 %-bandet ska täcka 90 %) och **skärpa** (smalt band).
+* **Täckning** (`probabilistic.py:132-142`): andel utfall inom 50 %- och 90 %-bandet.
+* **Kupiec-test** (`probabilistic.py:121-129`): är täckningen signifikant skild från nominell? Med 8 760 korrelerade timmar förkastar testet även små avvikelser, så det är bara vägledande.
+
+**Valet** gjordes på valideringsåret innan testet kördes (`scripts/run_probabilistic.py:12-16` och `104-106`). Asinh-metoden vann. På test har QRA något lägre pinball (6,97 mot 7,08, p = 0,06), men täcker bara 85 % i stället för 90 %. För någon som tar risk på bandet, till exempel en batterioperatör som budar, är ärlig täckning viktigare, så asinh-metoden behölls. Det är ett bra exempel på att välja mått efter användaren, inte efter vilket som ger lägst siffra.
+
+En begränsning att kunna förklara: banden gäller **en timme i taget**. De säger ingenting om hur timmarna samvarierar, alltså om dygnets spread (max − min), som ett batteri faktiskt tjänar pengar på. Det skulle kräva scenarier, till exempel en copula över timmarna.
+
+**Läs:** `probabilistic.py`, `scripts/run_probabilistic.py`.
+
+---
+
+## 7. Driften: den dagliga prognosen
+
+### 7.1 GitHub Actions (`.github/workflows/daily_forecast.yml`)
+
+* Startar **08:45 UTC** varje dag (`daily_forecast.yml:17`), alltså 09:45 vintertid och 10:45 sommartid, före gate closure kl. 12.
+* Återställer `data/` från Actions-cachen (`daily_forecast.yml:43-48`), så att bara de senaste tre veckorna behöver hämtas.
+* Kör `scripts/forecast_live.py` med API-nyckeln från repots secrets (`daily_forecast.yml:50-53`).
+* Committar `live/` och publicerar dashboarden på GitHub Pages (`daily_forecast.yml:62-88`).
+
+### 7.2 Vad prognoskörningen gör (`live.py:62-102`)
+
+1. **Uppdaterar data** inkrementellt (`live.py:40-53`): priser, väder, ENTSO-E och nya UMM-revisioner. Att UMM-cachen uppdateras dagligen betyder att revisionshistoriken nu byggs upp *i realtid*, den mest pålitliga sortens point-in-time-data.
+2. **Kontrollerar** att D-1:s priser finns (`live.py:73-75`), annars avbryter den hellre än gissar.
+3. **Punktprognos** = medel av LEAR och LightGBM med alla inputs (`live.py:28`, `live.py:76`).
+4. **Kvantiler** med asinh-metoden, kalibrerade på ensemblens *egna sparade prognoser* för de senaste 182 dagarna (`live.py:83-90`). Lagret seedades med testårets backtest (`live.py:115-127`) så att det finns något att kalibrera på från dag ett.
+5. **Märker** prognosen `live` om den gjordes före gate closure och `backfill` annars (`live.py:92-98`). Bara `live` räknas i track recorden. Om GitHub startar jobbet för sent, eller om du kör om manuellt på eftermiddagen, kan det inte smyga in i resultatet.
+
+### 7.3 Dashboarden (`scripts/build_dashboard.py`)
+
+En enda HTML-fil med inline-SVG och utan JavaScript-bibliotek: morgondagens prognos med band, de senaste 14 dagarna mot utfall och track record (MAE mot naivt, täckning) för liveprognoser bredvid backtesten. `live.py:105-112` kopplar ihop sparade prognoser med utfall och med veckodagsregeln.
+
+**Läs:** `live.py`, `scripts/forecast_live.py`, workflow-filen.
+
+---
+
+## 8. Vad resultaten säger om SE3
+
+Det här avsnittet är kanske det viktigaste för en intervju, eftersom det handlar om marknaden och inte om koden.
+
+### Varför väder gav mest (−11 %)
+
+Vind och temperatur är **nyheter**: de ändras från en dag till nästa, och gårdagens pris vet ingenting om morgondagens väder. En prognos på hård vind i SE2, SE3 och Danmark/Nordtyskland betyder mer produktion med marginalkostnad nära noll, både i Sverige och i de områden SE3 kopplas mot via SE4 och DK1. Kyla i Stockholm och Göteborg betyder högre uppvärmningslast. Båda flyttar var på utbudskurvan priset hamnar, och det är just i övergångarna (blåsigt → stilla) som de naiva modellerna missar mest.
+
+### Varför kärnkraftsavbrott inte gav något mätbart
+
+UMM-signalen i sig är bra. Den förutsäger faktisk kärnkraftsproduktion bättre än D-2-värdet just de dagar då något händer (678 mot 837 MW i fel). Men prisvinsten blev noll (validering 17,27 → 17,26, p = 0,93). Rimliga förklaringar:
+
+* **Tillståndet finns redan i priset.** Ett avbrott som pågått sedan i går syns redan i D-1-priserna i SE3 och grannområdena. Det nya är bara själva *start- och slutdagen*.
+* **Systemet är flexibelt.** 1 GW mindre i SE3 täcks oftast av vattenkraft norrifrån och av import, så priseffekten blir liten de flesta timmar. Effekten är troligen stor bara när systemet redan är ansträngt (kallt, stilla, flaskhals SE2→SE3).
+* **Linjär modell, dygnsmedel.** Ett dygnsmedel som går in linjärt kan inte fånga "betyder mycket bara när det är trångt". Interaktioner (avbrott × låg vind × hög last) är inte prövade.
+
+### Varför gaspriset inte gav något (PR #5)
+
+Gas sätter ofta marginalpriset i Tyskland, och Tyskland är kopplat till SE3 via SE4 och DK. Men i informationsmängden finns redan Tysklands day-ahead-pris för D-1, som är satt *med* den dagens gaspris. Den senaste gasstängning vi får använda är från D-2 (`gas.py:68-85` i PR #5), alltså äldre än den information Tysklands D-1-pris redan bär. Resultat: validering något sämre (17,26 → 17,32, p = 0,15), test ensemble 18,28 → 18,22 (p = 0,40). Ingen signifikant vinst.
+
+### Den gemensamma lärdomen
+
+**En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.
+
+Det omvända gäller längre horisonter. För en prognos en månad eller ett kvartal fram är gas, magasin och planerade revisioner centrala, eftersom det inte finns någon "gårdagens pris" för den perioden.
+
+---
+
+## 9. Övningar
+
+Här byter vi roller: du gör, jag granskar. Det finns inga lösningar här med flit. Skriv dina svar och din kod i en egen branch och be om granskning. Övningarna blir svårare uppåt.
+
+**Övning 1: Läs och förklara (ingen kod).**
+a) I `models.py:112` transformeras grannområdenas priser med SE3:s median och MAD, inte med sina egna. Vad skulle ändras om varje område fick sin egen skalning? Vilken information skulle försvinna?
+b) Vad skulle hända med backtestresultatet om `(1,)` på `models.py:113` ändrades till `(0, 1)`? Hur skulle du upptäcka det om någon gjorde den ändringen av misstag, och vilket befintligt test fångar det?
+c) Varför används 11:00 och inte 12:00 som brytpunkt för UMM-revisioner (`outages.py:50`)?
+
+**Övning 2: Var missar modellen?**
+Använd `reports/forecasts_test.parquet` (skapas av `scripts/run_backtest.py`, finns också i projektmappen). Räkna MAE för `ens_full_umm_wx` och `naive_weekday` per leveranstimme, per månad och per veckodag. Var är rMAE högst, alltså där modellen slår naivt minst? Formulera en hypotes om *varför*, utifrån hur marknaden fungerar, innan du tittar på priserna de timmarna. Kontrollera sedan hypotesen mot data.
+
+**Övning 3: Vilket väder spelar roll? (ablation)**
+Väder gav störst vinst, men vilken del? Skriv ner en förutsägelse först: rangordna `temp_se3`, `wind_se2`, `wind_se3` och `wind_dk_de` efter hur mycket du tror att de bidrar, och motivera med marknadsmekanismer. Ta sedan bort en i taget (`weather.py:40-45`) och kör LEAR med alla övriga inputs. Använd gärna ett kortare fönster, till exempel tre vintermånader, för att spara tid. Jämför med DM-testet. Stämde förutsägelsen? Vad säger det om var SE3:s pris sätts?
+
+**Övning 4: Det systematiska felet.**
+Ensemblen har ett bias på cirka −4,5 EUR/MWh på teståret: den gissar för lågt.
+a) LEAR minimerar kvadratfel i asinh-rummet och transformerar sedan tillbaka med `sinh` (`models.py:159`). Vad skattar den återtransformerade prognosen egentligen: medelvärdet av priset, medianen eller något annat? Resonera först, verifiera sedan med en liten simulering.
+b) Finns det andra förklaringar till biaset (tänk prisnivå mellan träningsfönstret och teståret, och trädmodellernas egenskaper)? Hur skulle du skilja förklaringarna åt i data?
+c) Föreslå en korrigering som **bara** använder information känd före gate closure, implementera den och utvärdera den först på valideringsåret.
+
+**Övning 5: En egen feature, från källa till test.**
+Välj en ny drivare som du tror bär *ny* information enligt lärdomen i avsnitt 8. Förslag: avbrott i överföringsförbindelser (UMM för transmission, till exempel snittet SE2→SE3 eller länkar till SE4, DK och FI), förändringen i vindprognosen mellan två körningar, eller en interaktion mellan kärnkraftsavbrott och prognostiserad knapphet. Gör hela kedjan själv:
+1. Ta reda på exakt när datan publiceras och skriv ner regeln, som tabellen i `entsoe_data.py:9-15`.
+2. Implementera hämtning och point-in-time-justering.
+3. Skriv ett förgiftningstest i stil med `tests/test_outages.py` som visar att information publicerad efter brytpunkten inte används.
+4. Bestäm *innan* du kör vilket resultat som räknas som en förbättring, utvärdera på validering först och test sist, och rapportera med DM-test även om resultatet blir noll.
+
+---
+
+## 10. Kontrollfrågor att kunna svara på i en intervju
+
+* Varför får grannområdenas priser för D inte användas, fast de förklarar SE3:s pris så bra?
+* Vad är ett vattenvärde, och varför påverkar det priset även när vattenkraften inte är marginell?
+* Varför asinh och inte log? Varför Lasso och inte vanlig regression?
+* Hur vet du att din förbättring inte är slump? Varför aggregera felen per dag innan DM-testet?
+* Ditt bästa resultat har ett lägre pinball-värde men sämre täckning än det du valde. Varför valde du så?
+* Varför gav kärnkraftsavbrott ingenting, fast kärnkraften är så stor i SE3?
+
+---
+
+## Referenser
+
+* Lago, De Ridder & De Schutter (2021), *Forecasting day-ahead electricity prices: A review of state-of-the-art algorithms, best practices and an open-access benchmark*, Applied Energy. (LEAR, utvärderingspraxis.)
+* Uniejewski, Weron & Ziel (2018), *Variance stabilizing transformations for electricity spot price forecasting*, IEEE Trans. Power Systems. (asinh.)
+* Nowotarski & Weron (2015), *Computing electricity spot price prediction intervals using quantile regression and forecast averaging*, Computational Statistics. (QRA.)
+* Nowotarski & Weron (2018), *Recent advances in electricity price forecasting: A review of probabilistic forecasting*, RSER. (Veckodagsregeln, probabilistiska mått.)
+* Ziel & Weron (2018), *Day-ahead electricity price forecasting with high-dimensional structures: Univariate vs. multivariate modeling frameworks*, Energy Economics. (Multivariat ramverk, DM-test.)

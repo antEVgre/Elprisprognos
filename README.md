@@ -11,6 +11,8 @@ neighbouring zones), stage 2c (nuclear outages from REMIT UMMs, point-in-time) a
 stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) done. Stage 4, a
 daily live forecast with a dashboard, runs on GitHub Actions (see *Live forecast*).
 
+A step-by-step walkthrough of the code, the market mechanisms behind each choice and exercises (in Swedish) is in [`docs/walkthrough.md`](docs/walkthrough.md).
+
 ## Results
 
 Hourly-average SE3 day-ahead price, EUR/MWh. Each day is forecast using only prices
