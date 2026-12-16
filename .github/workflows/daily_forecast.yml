@@ -1,0 +1,88 @@
+# Daily SE3 day-ahead forecast, issued before gate closure (12:00 CET/CEST on D-1).
+#
+# 08:45 UTC = 09:45 CET in winter, 10:45 CEST in summer. GitHub may start
+# scheduled jobs late at busy times; every forecast stores its issue time and
+# only those issued before gate closure count as "live" in the track record.
+#
+# Needs the repository secret ENTSOE_API_KEY. The first run downloads the full
+# history (~2 hours, mostly ENTSO-E); later runs restore it from the Actions
+# cache and only fetch the last three weeks (a few minutes).
+#
+# The dashboard is published with GitHub Pages (Settings -> Pages -> Source:
+# GitHub Actions).
+name: Daily forecast
+
+on:
+  schedule:
+    - cron: "45 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-forecast
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+
+      - name: Forecast tomorrow and rebuild dashboard
+        env:
+          ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
+        run: python scripts/forecast_live.py
+
+      - name: Save data cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: data-${{ github.run_id }}
+
+      - name: Commit forecast
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live/
+          git commit -m "Daily forecast $(date -u +%Y-%m-%d)" || exit 0
+          git pull --rebase
+          git push
+
+      - name: Prepare Pages site
+        run: |
+          mkdir -p site
+          cp live/dashboard.html site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: forecast
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

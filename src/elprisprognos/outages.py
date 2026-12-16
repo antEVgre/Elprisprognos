@@ -186,6 +186,28 @@ def download_nuclear_umm(start: str, end: str, cache_dir: Path | str = "data",
     return df
 
 
+def update_nuclear_umm(start: str, end: str, cache_dir: Path | str = "data") -> None:
+    """Add the current revision of every outage overlapping [start, end) to the cache.
+
+    Run daily, this records each revision as it is published, so the
+    point-in-time history keeps growing without re-downloading everything."""
+    path = Path(cache_dir) / "entsoe_nuclear_umm.parquet"
+    if not path.exists():   # first run: download_nuclear_umm fetches the full history
+        return
+    client = _client()
+    s, e = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
+    rows = []
+    for area in AREAS:
+        for doc_type in ("A77", "A80"):
+            for status in (None, "A09"):
+                for doc in _query(client, doc_type, area, s, e, docstatus=status):
+                    rows += [dict(r, area=AREAS[area]) for r in parse_document(doc)]
+    old = pd.read_parquet(path)
+    df = (pd.concat([old, pd.DataFrame(rows)], ignore_index=True)
+          .drop_duplicates(["mrid", "revision", "unit_name", "start"]).reset_index(drop=True))
+    df.to_parquet(path)
+
+
 # --------------------------------------------------------------------------- #
 # Point-in-time features
 # --------------------------------------------------------------------------- #

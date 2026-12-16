@@ -100,6 +100,23 @@ def load_matrix(area: str = "SE3", cache_dir: Path | str = "data", refresh: bool
     return to_daily_matrix(raw)
 
 
+def update_prices(area: str, start: str, cache_dir: Path | str = "data") -> None:
+    """Fetch 15-min prices from ``start`` (after 2025-10-01) and merge them into the cache."""
+    path = Path(cache_dir) / f"prices_{area}_raw.parquet"
+    if not path.exists():   # first run: load_matrix downloads the full history
+        return
+    end = (pd.Timestamp.now(tz="UTC").normalize() + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+    qh = _fetch("DayAheadPrices", area, start, end, "TimeUTC")
+    if qh.empty:
+        return
+    new = pd.Series(qh["DayAheadPriceEUR"].astype(float).values,
+                    index=pd.to_datetime(qh["TimeUTC"]).dt.tz_localize("UTC"),
+                    name=f"price_{area}_eur_mwh")
+    old = pd.read_parquet(path).iloc[:, 0]
+    merged = pd.concat([old[~old.index.isin(new.index)], new]).sort_index()
+    merged.rename(old.name).to_frame().to_parquet(path)
+
+
 def data_quality_report(m: pd.DataFrame) -> dict:
     full = pd.date_range(m.index.min(), m.index.max(), freq="D")
     return {

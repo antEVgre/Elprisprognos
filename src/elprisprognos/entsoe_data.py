@@ -50,6 +50,48 @@ def _cached(path: Path, refresh: bool, fetch) -> pd.Series:
     return pd.read_parquet(path)["value"]
 
 
+def _queries(client, s: pd.Timestamp, e: pd.Timestamp) -> dict:
+    """{cache file stem: zero-argument fetch} for every ENTSO-E series we use."""
+    q = {}
+    for a in LOAD_AREAS:
+        q[f"entsoe_load_fc_{a}"] = lambda a=a: client().query_load_forecast(a, start=s, end=e,
+                                                                           process_type="A01")
+    for a in PRICE_AREAS:
+        q[f"entsoe_price_{a}"] = lambda a=a: client().query_day_ahead_prices(a, start=s, end=e)
+    for a in NUCLEAR_AREAS:
+        q[f"entsoe_nuclear_{a}"] = lambda a=a: client().query_generation(a, start=s, end=e,
+                                                                        psr_type="B14")
+    for a in RESERVOIR_AREAS:
+        q[f"entsoe_reservoir_{a}"] = lambda a=a: client().query_aggregate_water_reservoirs_and_hydro_storage(
+            a, start=s, end=e)
+    return q
+
+
+def update_entsoe(start: str, end: str, cache_dir: Path | str = "data") -> None:
+    """Re-download [start, end) of every cached series and merge it into the cache.
+
+    Used by the daily live run: a full download takes about an hour, the last
+    few weeks take a minute. Newer values overwrite older ones (e.g. a revised
+    load forecast for the same hour)."""
+    from entsoe.exceptions import NoMatchingDataError
+    cache = Path(cache_dir)
+    c = _client()
+    s, e = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
+    for stem, fetch in _queries(lambda: c, s, e).items():
+        path = cache / f"{stem}.parquet"
+        if not path.exists():   # first run: load_entsoe downloads the full history
+            continue
+        try:
+            new = fetch()
+        except NoMatchingDataError:
+            continue
+        new = (new.squeeze() if isinstance(new, pd.DataFrame) else new).rename("value")
+        old = pd.read_parquet(path)["value"] if path.exists() else new.iloc[:0]
+        new = new.tz_convert(old.index.tz) if len(old) else new
+        merged = pd.concat([old[~old.index.isin(new.index)], new]).sort_index()
+        merged.to_frame().to_parquet(path)
+
+
 def load_entsoe(start: str, end: str, cache_dir: Path | str = "data", refresh: bool = False) -> dict:
     """Download (or read cached) ENTSO-E series and align them to gate closure.
 
@@ -69,40 +111,43 @@ def load_entsoe(start: str, end: str, cache_dir: Path | str = "data", refresh: b
         return c
 
     hourly, daily, prices = {}, {}, {}
+    q = _queries(client, s, e)
 
     for a in LOAD_AREAS:
-        ser = _cached(cache / f"entsoe_load_fc_{a}.parquet", refresh,
-                      lambda: client().query_load_forecast(a, start=s, end=e, process_type="A01"))
+        ser = _cached(cache / f"entsoe_load_fc_{a}.parquet", refresh, q[f"entsoe_load_fc_{a}"])
         mat = to_daily_matrix(ser.tz_convert("UTC"))
         # A few whole days are missing at the source (e.g. 2025-12-04). Fill them
         # with the forecast for the same weekday one week earlier, which is also
         # known at gate closure, rather than dropping the forecast day.
-        full = pd.date_range(mat.index.min(), mat.index.max(), freq="D", name=mat.index.name)
+        # +2 days: if tomorrow's forecast is not published yet when the live run
+        # starts, it gets the same week-old fill instead of a missing row
+        full = pd.date_range(mat.index.min(), mat.index.max() + pd.Timedelta(days=2), freq="D",
+                             name=mat.index.name)
         mat = mat.reindex(full)
         for _ in range(4):  # chained fill for gaps longer than a week
             mat = mat.fillna(mat.shift(7, freq="D").reindex(full))
         hourly[f"load_fc_{a}"] = mat
 
     for a in PRICE_AREAS:
-        ser = _cached(cache / f"entsoe_price_{a}.parquet", refresh,
-                      lambda: client().query_day_ahead_prices(a, start=s, end=e))
+        ser = _cached(cache / f"entsoe_price_{a}.parquet", refresh, q[f"entsoe_price_{a}"])
         prices[a] = to_daily_matrix(ser.tz_convert("UTC"))
 
     for a in NUCLEAR_AREAS:
-        ser = _cached(cache / f"entsoe_nuclear_{a}.parquet", refresh,
-                      lambda: client().query_generation(a, start=s, end=e, psr_type="B14"))
+        ser = _cached(cache / f"entsoe_nuclear_{a}.parquet", refresh, q[f"entsoe_nuclear_{a}"])
         day_mean = to_daily_matrix(ser.tz_convert("UTC")).mean(axis=1)
         daily[f"nuclear_d-2_{a}"] = day_mean.shift(2, freq="D")
 
     for a in RESERVOIR_AREAS:
-        ser = _cached(cache / f"entsoe_reservoir_{a}.parquet", refresh,
-                      lambda: client().query_aggregate_water_reservoirs_and_hydro_storage(a, start=s, end=e))
+        ser = _cached(cache / f"entsoe_reservoir_{a}.parquet", refresh, q[f"entsoe_reservoir_{a}"])
         weekly = ser.tz_convert("Europe/Stockholm").tz_localize(None)
         # value stamped at week start; treat it as known 10 days after the week *began* + 7
         known_from = weekly.index.normalize() + pd.Timedelta(days=17)
         daily[f"reservoir_{a}"] = pd.Series(weekly.values, index=known_from)
 
-    days = pd.date_range(s.tz_localize(None).normalize(), e.tz_localize(None).normalize(), freq="D")
+    # a few days past `end` so the live run gets rows for tomorrow (reservoirs are
+    # carried forward; everything else is NaN unless known)
+    days = pd.date_range(s.tz_localize(None).normalize(),
+                         e.tz_localize(None).normalize() + pd.Timedelta(days=3), freq="D")
     daily_df = pd.DataFrame({k: v.reindex(days, method="ffill") if k.startswith("reservoir")
                              else v.reindex(days) for k, v in daily.items()})
     return {"hourly": hourly, "daily": daily_df, "prices": prices}

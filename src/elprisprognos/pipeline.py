@@ -31,14 +31,16 @@ def build_models(area: str = "SE3", data_dir: Path | str = "data",
     # Weather forecasts (lead >= 48 h). Open-Meteo's archive of past runs starts
     # in March 2024, so weather models are only evaluated on the test period:
     # the validation year would leave too few training days.
-    weather = load_weather(WEATHER_START, pd.Timestamp.now().strftime("%Y-%m-%d"),
+    # end two days ahead: the live run needs the forecast for tomorrow
+    ahead = (pd.Timestamp.now() + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+    weather = load_weather(WEATHER_START, ahead,
                            data_dir, refresh=refresh)
     all_models = default_models(calendar=calendar, neighbours=neighbours, weather=weather)
 
     # ENTSO-E fundamentals (needs ENTSOE_API_KEY): load forecast, nuclear, hydro,
     # and more neighbouring zones. Added on top of the best stage-2 inputs.
     if os.environ.get("ENTSOE_API_KEY"):
-        ent = load_entsoe("2023-01-01", pd.Timestamp.now().strftime("%Y-%m-%d"),
+        ent = load_entsoe("2023-01-01", ahead,
                           data_dir, refresh=refresh)
         daily_full = calendar.join(ent["daily"], how="left")
         hourly_full = {**weather, **ent["hourly"]}
