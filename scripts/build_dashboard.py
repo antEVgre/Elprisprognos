@@ -142,6 +142,13 @@ def build(root: Path = ROOT) -> Path:
                      f"<td>{c:.1f}–{e:.1f}</td></tr>"
                      for h, p, a, b, c, e in zip(tom.hour, tom.point, tom["q0.25"], tom["q0.75"],
                                                  tom["q0.05"], tom["q0.95"]))
+    if tom.actual.notna().all():
+        err = (tom.point - tom.actual).abs().mean()
+        actual_tile = (f'<div class="tile"><div class="v">{tom.actual.mean():.1f}</div><div class="l">'
+                       f'published price, daily mean (forecast error {err:.1f} per hour)</div></div>')
+    else:
+        actual_tile = ('<div class="tile"><div class="v">–</div><div class="l">published price: '
+                       'after the auction, about 13:00</div></div>')
     src = tom.source.iloc[0]
     badge = {"live": "issued before gate closure", "backfill": "backfilled after gate closure",
              "backtest": "backtest"}[src]
@@ -182,10 +189,10 @@ details {{ margin-top:8px; }}
 <h1>SE3 day-ahead price forecast for {last_day:%A %d %B %Y}</h1>
 <div class="sub">Issued {issued_txt} ({badge}). Hourly average price, EUR/MWh. Gate closure is 12:00 CET the day before.</div>
 <div class="tiles">
- <div class="tile"><div class="v">{tom.point.mean():.1f}</div><div class="l">daily mean, EUR/MWh</div></div>
+ <div class="tile"><div class="v">{tom.point.mean():.1f}</div><div class="l">forecast daily mean, EUR/MWh</div></div>
+ {actual_tile}
  <div class="tile"><div class="v">{tom['q0.05'].mean():.0f}–{tom['q0.95'].mean():.0f}</div><div class="l">90 % band of hourly prices, day average</div></div>
  <div class="tile"><div class="v">{int(tom.loc[tom.point.idxmax(), 'hour']):02d}:00</div><div class="l">most expensive hour ({tom.point.max():.1f})</div></div>
- <div class="tile"><div class="v">{int(tom.loc[tom.point.idxmin(), 'hour']):02d}:00</div><div class="l">cheapest hour ({tom.point.min():.1f})</div></div>
 </div>
 <div class="legend"><span><i class="sw" style="background:var(--series-1);opacity:.16"></i>90 % interval</span>
 <span><i class="sw" style="background:var(--series-1);opacity:.38"></i>50 % interval</span>

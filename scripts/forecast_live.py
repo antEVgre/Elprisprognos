@@ -4,6 +4,7 @@ Usage:
     python scripts/forecast_live.py                 # forecast tomorrow, refresh data
     python scripts/forecast_live.py --day 2026-12-17 --no-update
     python scripts/forecast_live.py --seed          # (re)initialise live/ from the backtest
+    python scripts/forecast_live.py --actuals-only  # after ~13:00: add the published prices
 
 Run it before 12:00 CET; forecasts issued later are stored as "backfill" and
 are kept out of the live track record.
@@ -28,12 +29,21 @@ def main() -> None:
     ap.add_argument("--day", help="delivery day (default: tomorrow, Europe/Stockholm)")
     ap.add_argument("--no-update", action="store_true", help="use cached data as is")
     ap.add_argument("--seed", action="store_true", help="seed live/ from the test-year backtest")
+    ap.add_argument("--actuals-only", action="store_true",
+                    help="only fetch newly published SE3 prices and rebuild the dashboard")
     args = ap.parse_args()
 
     live = ROOT / "live"
     if args.seed:
         seed_from_backtest(ROOT / "reports", live)
         print("seeded live/forecasts.parquet from the backtest")
+        return
+    if args.actuals_only:
+        from elprisprognos.data import update_prices
+        start = (pd.Timestamp.now(tz=TZ).tz_localize(None).normalize() - pd.Timedelta(days=7))
+        update_prices("SE3", start.strftime("%Y-%m-%d"), ROOT / "data")
+        from build_dashboard import build
+        build(ROOT)
         return
     day = pd.Timestamp(args.day) if args.day else \
         pd.Timestamp.now(tz=TZ).tz_localize(None).normalize() + pd.Timedelta(days=1)
