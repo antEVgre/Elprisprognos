@@ -73,7 +73,15 @@ def load_entsoe(start: str, end: str, cache_dir: Path | str = "data", refresh: b
     for a in LOAD_AREAS:
         ser = _cached(cache / f"entsoe_load_fc_{a}.parquet", refresh,
                       lambda: client().query_load_forecast(a, start=s, end=e, process_type="A01"))
-        hourly[f"load_fc_{a}"] = to_daily_matrix(ser.tz_convert("UTC"))
+        mat = to_daily_matrix(ser.tz_convert("UTC"))
+        # A few whole days are missing at the source (e.g. 2025-12-04). Fill them
+        # with the forecast for the same weekday one week earlier, which is also
+        # known at gate closure, rather than dropping the forecast day.
+        full = pd.date_range(mat.index.min(), mat.index.max(), freq="D", name=mat.index.name)
+        mat = mat.reindex(full)
+        for _ in range(4):  # chained fill for gaps longer than a week
+            mat = mat.fillna(mat.shift(7, freq="D").reindex(full))
+        hourly[f"load_fc_{a}"] = mat
 
     for a in PRICE_AREAS:
         ser = _cached(cache / f"entsoe_price_{a}.parquet", refresh,

@@ -5,8 +5,9 @@ in bidding zone **SE3** (Stockholm/central Sweden), built step by step with an
 honest, leakage-free evaluation.
 
 **Status:** stage 1 (price-only pipeline, naive benchmarks, LEAR) and stage 2a
-(calendar, neighbouring-zone prices, weather forecasts) and a LightGBM + LEAR ensemble done;
-ENTSO-E fundamentals (load forecast, nuclear, hydro reservoirs) are being added.
+(calendar, neighbouring-zone prices, weather forecasts), a LightGBM + LEAR ensemble and
+stage 2b (ENTSO-E fundamentals: load forecast, nuclear output, hydro reservoirs, more
+neighbouring zones) done.
 
 ## Results
 
@@ -15,10 +16,14 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 | Model | Validation MAE<br>2024-12-15 – 2025-12-14 | Test MAE<br>2025-12-15 – 2026-12-14 | Test rMAE |
 |---|---|---|---|
-| **Ensemble: mean of LEAR and LightGBM (all inputs below)** | n/a¹ | **18.8** | **0.55** |
+| **Ensemble: mean of LEAR and LightGBM, all inputs incl. ENTSO-E** | n/a¹ | **18.4** | **0.54** |
+| LEAR, all inputs incl. ENTSO-E | n/a¹ | 19.2 | 0.57 |
+| LightGBM, all inputs incl. ENTSO-E | n/a¹ | 20.4 | 0.60 |
+| Ensemble: mean of LEAR and LightGBM (inputs below, no ENTSO-E) | n/a¹ | 18.8 | 0.56 |
 | LEAR + calendar + neighbour prices D-1 + weather | n/a¹ | 19.7 | 0.58 |
-| LightGBM, same inputs | n/a¹ | 20.3 | 0.60 |
+| LightGBM, same inputs | n/a¹ | 20.5 | 0.60 |
 | LEAR + calendar + weather | n/a¹ | 20.6 | 0.61 |
+| LEAR + calendar + neighbour prices D-1 + ENTSO-E (no weather) | 17.3 | 21.1 | 0.62 |
 | LEAR + calendar + neighbour prices D-1 | 17.4 | 22.0 | 0.65 |
 | LEAR + calendar | 17.9 | 22.8 | 0.67 |
 | LEAR, 2-year window (price only) | 18.0 | 22.9 | 0.68 |
@@ -30,9 +35,22 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 ¹ The archive of past weather-forecast runs starts in March 2024, too late to train on
 before the validation year. The weather specification was fixed before the test run
-(no tuning), but the test year has now been used for four model comparisons; the daily
+(no tuning), but the test year has now been used for five model comparisons; the daily
 live run (stage 4) will provide genuinely fresh out-of-sample data.
 
+* **ENTSO-E fundamentals** (SE3 day-ahead load forecast, nuclear output in SE3 and Finland,
+  Swedish and Norwegian reservoir filling, D-1 prices of SE2, NO1 and FI) give a modest
+  but real gain on top of weather: ensemble test MAE 18.8 → 18.4 EUR/MWh (−2.4 %,
+  DM p = 0.009). For LEAR alone the gain is 19.6 → 19.2 (p = 0.05), for LightGBM it is
+  not significant (20.5 → 20.4, p = 0.77).
+* The most honest check is the model without weather, because ENTSO-E history starts in
+  2023 and it could therefore be judged on the validation year *before* the test year was
+  looked at: there the gain is small and not significant (17.4 → 17.3, p = 0.62), while
+  on the test year it is clearer (22.0 → 21.1, p = 0.05) and the bias shrinks from −5.3 to
+  −3.3 EUR/MWh. A plausible reading: the test year had larger supply-side swings (nuclear
+  outages, a drier hydro balance) that the fundamentals capture, while much of the load
+  signal was already in our temperature forecasts. The improvement is therefore real but
+  smaller than the effect of weather, and should be confirmed on live data.
 * An equal-weight average of LEAR and LightGBM beats both (18.8 vs 19.7, DM p < 0.001),
   although LightGBM alone is worse than LEAR: their errors are only partly correlated.
   Equal weights mean nothing was fitted on the test year.
@@ -90,7 +108,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 |---|---|---|
 | Energinet Energi Data Service (`api.energidataservice.dk`) | SE3 day-ahead prices: `Elspotprices` (hourly, to 2025-09-30) + `DayAheadPrices` (15-min, from 2025-10-01) | no |
 | elprisetjustnu.se | cross-check (identical values on spot checks) | no |
-| ENTSO-E Transparency Platform | stage 2: load/wind forecasts, hydro reservoirs, outages, flows | yes |
+| ENTSO-E Transparency Platform (`entsoe-py`) | SE3 day-ahead load forecast, nuclear output (SE3, FI), reservoir filling (SE, NO), D-1 prices SE2/NO1/FI | yes (free) |
 | Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
 | Open-Meteo Previous Runs API | weather forecasts issued ≥ 48 h before delivery (no leakage) | no |
 | `holidays` package | Swedish public holidays | no |
@@ -103,7 +121,10 @@ python scripts/run_backtest.py          # downloads data to data/, writes report
 python -m pytest tests
 ```
 
-A full run takes about 8 minutes on 4 cores.
+Set `ENTSOE_API_KEY` to include the ENTSO-E models (otherwise they are skipped).
+The first ENTSO-E download takes close to an hour (the API answers one month per
+request, ~15 s each); later runs read the cache in `data/`. The backtest itself takes
+about 25 minutes on 4 cores.
 
 ## Layout
 
@@ -113,13 +134,24 @@ src/elprisprognos/models.py    benchmarks and LEAR
 src/elprisprognos/evaluate.py  walk-forward backtest, metrics, DM test
 src/elprisprognos/calendar_features.py  Swedish holidays, bridge days
 src/elprisprognos/weather.py   leakage-free weather forecasts (Open-Meteo)
+src/elprisprognos/entsoe_data.py  ENTSO-E fundamentals aligned to gate closure
 scripts/run_backtest.py        end-to-end run and plots
 tests/                         leakage and DST tests
 ```
 
 ## Limitations
 
-* No load, wind power, hydrology or nuclear availability yet (needs ENTSO-E key).
+* ENTSO-E wind/solar day-ahead forecasts are deliberately not used: they are only
+  guaranteed to be published after gate closure. Wind enters through our own ≥ 48 h
+  weather forecasts.
+* Nuclear enters as *realised* output two days back, not as announced outages (REMIT
+  UMMs). Planned outages known in advance would be a better signal; that is a next step.
+* The ENTSO-E load forecast is stored as currently published; if the TSO revised a
+  forecast after gate closure the history may be slightly better than what was known in
+  real time. One missing day at the source (2025-12-04) is filled with the forecast from
+  one week earlier.
+* Reservoir filling is used with a conservative 17-day delay after week start (the
+  regulation allows publication on the third working day after the week).
 * No direct gas (TTF) or CO2 (EUA) prices: no free source with daily history was found;
   their effect enters only through the German price.
 * Point forecasts only; no uncertainty intervals yet.
