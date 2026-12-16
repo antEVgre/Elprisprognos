@@ -148,7 +148,7 @@ quantiles and commits the result to [`live/`](live/):
   backtest so that the quantiles have 182 days to calibrate on. Only forecasts issued
   before 12:00 CET on D-1 are labelled `live`; anything made later (e.g. a manual re-run)
   is `backfill` and kept out of the live track record.
-* `live/dashboard.html`: tomorrow's forecast with intervals, the last 14 days against
+* `live/dashboard.html`, published at **https://antevgre.github.io/Elprisprognos/**: tomorrow's forecast with intervals, the last 14 days against
   outcomes, and the track record (MAE, naive MAE, interval coverage) for live forecasts
   next to the backtest.
 

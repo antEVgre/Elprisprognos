@@ -7,6 +7,9 @@
 # Needs the repository secret ENTSOE_API_KEY. The first run downloads the full
 # history (~2 hours, mostly ENTSO-E); later runs restore it from the Actions
 # cache and only fetch the last three weeks (a few minutes).
+#
+# The dashboard is published with GitHub Pages (Settings -> Pages -> Source:
+# GitHub Actions).
 name: Daily forecast
 
 on:
@@ -16,6 +19,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: daily-forecast
@@ -62,3 +67,22 @@ jobs:
           git commit -m "Daily forecast $(date -u +%Y-%m-%d)" || exit 0
           git pull --rebase
           git push
+
+      - name: Prepare Pages site
+        run: |
+          mkdir -p site
+          cp live/dashboard.html site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: forecast
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

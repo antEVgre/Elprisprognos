@@ -209,7 +209,7 @@ forecast covers 50 % and 90 % of outcomes with its 50 % and 90 % intervals.</p>
 prices up to D-1, weather forecasts issued at least 48 h ahead (Open-Meteo), the TSO load forecast, hydro
 reservoir levels and nuclear outages as announced in REMIT UMMs before gate closure (ENTSO-E).
 Quantiles come from the ensemble's own errors over the last 182 days, measured on an asinh scale.
-Code: github.com/antEVgre/Elprisprognos. Built {pd.Timestamp.now(tz=TZ):%Y-%m-%d %H:%M}.</p>
+Code: <a href="https://github.com/antEVgre/Elprisprognos">github.com/antEVgre/Elprisprognos</a>. Built {pd.Timestamp.now(tz=TZ):%Y-%m-%d %H:%M}.</p>
 </main></body></html>"""
     out = root / "live" / "dashboard.html"
     out.write_text(page, encoding="utf-8")
