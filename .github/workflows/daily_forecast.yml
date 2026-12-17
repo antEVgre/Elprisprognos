@@ -1,11 +1,12 @@
-# Daily SE3 day-ahead forecast, issued before gate closure (12:00 CET/CEST on D-1).
+# Daily SE3 forecast for the next 7 days, issued before day-ahead gate closure (12:00 CET/CEST).
 #
 # 08:45 UTC = 09:45 CET in winter, 10:45 CEST in summer. GitHub may start
 # scheduled jobs late at busy times; every forecast stores its issue time and
 # only those issued before gate closure count as "live" in the track record.
 #
 # Needs the repository secret ENTSOE_API_KEY. The first run downloads the full
-# history (~2 hours, mostly ENTSO-E); later runs restore it from the Actions
+# history (~2 hours, mostly ENTSO-E; weather for lead times 3-7 days is added on the
+# first run after this change); later runs restore it from the Actions
 # cache and only fetch the last three weeks (a few minutes).
 #
 # The dashboard is published with GitHub Pages (Settings -> Pages -> Source:
@@ -14,7 +15,8 @@ name: Daily forecast
 
 on:
   schedule:
-    - cron: "45 8 * * *"
+    - cron: "45 8 * * *"    # forecast for tomorrow, before gate closure
+    - cron: "20 12 * * *"   # 13:20 CET / 14:20 CEST: add the published auction prices
   workflow_dispatch:
 
 permissions:
@@ -48,9 +50,14 @@ jobs:
           restore-keys: data-
 
       - name: Forecast tomorrow and rebuild dashboard
+        if: github.event.schedule != '20 12 * * *'
         env:
           ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
         run: python scripts/forecast_live.py
+
+      - name: Add published prices and rebuild dashboard
+        if: github.event.schedule == '20 12 * * *'
+        run: python scripts/forecast_live.py --actuals-only
 
       - name: Save data cache
         if: always()
@@ -64,7 +71,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add live/
-          git commit -m "Daily forecast $(date -u +%Y-%m-%d)" || exit 0
+          git commit -m "Daily forecast update $(date -u +%Y-%m-%d\ %H:%M)" || exit 0
           git pull --rebase
           git push
 

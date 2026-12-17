@@ -84,3 +84,58 @@ def build_models(area: str = "SE3", data_dir: Path | str = "data",
     else:
         print("ENTSOE_API_KEY not set: skipping ENTSO-E models")
     return m, all_models
+
+
+MAX_HORIZON = 7
+
+
+def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str = "data"
+                         ) -> tuple[pd.DataFrame, list[Model]]:
+    """LEAR + LightGBM issued ``horizon`` days ahead (direct strategy), plus benchmarks.
+
+    Everything is aligned to what is known at 11:00 CET on the issue day D-h:
+      * prices of SE3 and neighbours up to D-h (handled inside the models);
+      * weather forecasts issued ``horizon + 1`` days before the valid time
+        (for h = 1 the same lead-2 forecasts as the day-ahead model; Open-Meteo
+        keeps runs back to 7 days, so h = 7 uses lead 7, i.e. the 00 UTC run of
+        the issue day, available a few hours before the forecast is made);
+      * the TSO load forecast only for h = 1 (it is published for D+1 only);
+      * hydro reservoir levels as known on D-h, nuclear outages as announced
+        before 11:00 on D-h;
+      * calendar of D.
+    """
+    from .models import MeanLastWeek, NaiveDayBefore, NaiveWeekBefore
+
+    data_dir = Path(data_dir)
+    h = horizon
+    m = load_matrix(area, data_dir)
+    end = m.index.max() + pd.Timedelta(days=MAX_HORIZON + 1)
+    calendar = calendar_features(pd.date_range(m.index.min(), end, freq="D"))
+    neighbours = {a: load_matrix(a, data_dir) for a in NEIGHBOURS}
+    ahead = (pd.Timestamp.now() + pd.Timedelta(days=MAX_HORIZON + 1)).strftime("%Y-%m-%d")
+    lead = min(h + 1, 7)
+    weather = load_weather(WEATHER_START, ahead, data_dir, lead=lead)
+    ent = load_entsoe("2023-01-01", ahead, data_dir)
+    prices_full = {**neighbours, **ent["prices"]}
+    hourly = dict(weather)
+    if h == 1:
+        hourly.update(ent["hourly"])
+
+    days = calendar.index
+    daily = calendar.copy()
+    res = ent["daily"][[c for c in ent["daily"] if c.startswith("reservoir")]]
+    # value usable for D = value known on D-h; the frame is already "known on D-1"
+    res = res.reindex(pd.date_range(res.index.min(), end, freq="D")).ffill()
+    daily = daily.join(res.shift(h - 1, freq="D").reindex(days))
+    umm_start = "2022-10-01"
+    umm = download_nuclear_umm(umm_start, pd.Timestamp.now().strftime("%Y-%m-%d"), data_dir)
+    for name, mat in nuclear_outage_features(umm, days[days >= umm_start], lead_days=h).items():
+        daily[name] = mat.mean(axis=1).reindex(days)
+
+    lear = LEAR(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
+                name=f"lear_h{h}", horizon=h)
+    gbm = GBM(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
+              name=f"gbm_h{h}", horizon=h)
+    naive_last, naive_week, mean7 = NaiveDayBefore(), NaiveWeekBefore(), MeanLastWeek()
+    naive_last.name, naive_week.name, mean7.name = "naive_last_known", "naive_same_weekday", "mean_last_7_known"
+    return m, [naive_last, naive_week, mean7, lear, gbm]

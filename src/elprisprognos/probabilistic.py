@@ -69,24 +69,27 @@ def _day_quantiles(method, y, X, x_new, taus):
 
 def quantile_forecasts(fc: pd.DataFrame, inputs: list[str], method: str, start: str, end: str,
                        window: int = 182, taus: np.ndarray = QUANTILES,
-                       n_jobs: int = -1) -> pd.DataFrame:
+                       n_jobs: int = -1, horizon: int = 1) -> pd.DataFrame:
     """Quantile forecasts for every delivery day in [start, end].
 
     ``fc`` is a long frame (delivery_day, hour, actual, <model columns>) that
     must also contain at least ``window`` days *before* ``start`` (burn-in).
+    For a forecast issued ``horizon`` days ahead, the calibration window ends at
+    D-horizon: later days' prices are not yet known when the forecast is made.
     Returns a long frame: delivery_day, hour, actual, q0.05, ..., q0.95.
     """
     y = _wide(fc, "actual")
     X = np.stack([_wide(fc, c).reindex(y.index).to_numpy() for c in inputs], axis=-1)
     days = y.index
     targets = [i for i, d in enumerate(days) if pd.Timestamp(start) <= d <= pd.Timestamp(end)]
-    if targets and targets[0] < window:
+    if targets and targets[0] < window + horizon - 1:
         raise ValueError(f"need {window} burn-in days before {start}, have {targets[0]}")
     Y = y.to_numpy()
 
     def one(i):
-        # calibration = the `window` days strictly before D
-        return _day_quantiles(method, Y[i - window:i], X[i - window:i], X[i], taus)
+        # calibration = the `window` days ending at D-horizon
+        lo, hi = i - horizon + 1 - window, i - horizon + 1
+        return _day_quantiles(method, Y[lo:hi], X[lo:hi], X[i], taus)
 
     res = Parallel(n_jobs=n_jobs)(delayed(one)(i) for i in targets)
     rows = []
