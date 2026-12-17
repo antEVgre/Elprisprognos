@@ -69,13 +69,11 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
              now: pd.Timestamp | None = None, horizons=range(1, MAX_HORIZON + 1)) -> pd.DataFrame:
     """Forecasts issued on ``issue_day`` for the next ``horizons`` days, appended to
     ``live_dir/forecasts.parquet`` (one direct model per horizon)."""
-    now = now or pd.Timestamp.now(tz="UTC")
     issue_day = pd.Timestamp(issue_day).normalize()
     if update:
-        update_all(data_dir, now.tz_convert(TZ).tz_localize(None).normalize())
+        update_all(data_dir, issue_day)
     path = live_dir / "forecasts.parquet"
     store = _load(path)
-    source = "live" if now < gate_closure(issue_day + pd.Timedelta(days=1)) else "backfill"
     new = []
     for h in horizons:
         day = issue_day + pd.Timedelta(days=h)
@@ -101,10 +99,13 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
         row.insert(0, "horizon", h)
         row.insert(0, "hour", np.arange(24))
         row.insert(0, "delivery_day", day)
-        row["issued_at"] = now
-        row["source"] = source
         new.append(row)
     new = pd.concat(new, ignore_index=True)
+    # issue time = when the forecasts are finished, not when the run started, so a
+    # slow run that ends after gate closure can never be labelled live
+    done = pd.Timestamp.now(tz="UTC") if now is None else now
+    new["issued_at"] = done
+    new["source"] = "live" if done < gate_closure(issue_day + pd.Timedelta(days=1)) else "backfill"
     keys = set(zip(new.delivery_day, new.horizon))
     keep = [k not in keys for k in zip(store.delivery_day, store.horizon)]
     out = (pd.concat([store[keep], new], ignore_index=True)
