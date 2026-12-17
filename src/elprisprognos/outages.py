@@ -221,8 +221,9 @@ def plant_capacity(umm: pd.DataFrame) -> pd.Series:
 
 
 def known_unavailability(umm: pd.DataFrame, days: pd.DatetimeIndex, area: str,
-                         cutoff_hour: int = CUTOFF_HOUR) -> pd.DataFrame:
-    """(delivery day x hour 0..23) unavailable nuclear MW as known on D-1 at cutoff.
+                         cutoff_hour: int = CUTOFF_HOUR, lead_days: int = 1) -> pd.DataFrame:
+    """(delivery day x hour 0..23) unavailable nuclear MW as known at the cutoff on
+    D-``lead_days`` (1 for day-ahead; h for a forecast issued h days ahead).
 
     ``days`` are local (Europe/Stockholm) delivery days. Hours follow the
     project's convention of 24 local hours per day (DST: the 02:00 hour of the
@@ -237,7 +238,7 @@ def known_unavailability(umm: pd.DataFrame, days: pd.DatetimeIndex, area: str,
     blocks = {k: (g.start.values, g.end.values, g.unavailable.values, g.plant.values)
               for k, g in u.groupby(["mrid", "revision"])}
     for i, d in enumerate(days):
-        cutoff = (pd.Timestamp(d) - pd.Timedelta(days=1) + pd.Timedelta(hours=cutoff_hour)) \
+        cutoff = (pd.Timestamp(d) - pd.Timedelta(days=lead_days) + pd.Timedelta(hours=cutoff_hour)) \
             .tz_localize("Europe/Brussels").tz_convert("UTC")
         hours = pd.date_range(pd.Timestamp(d).tz_localize("Europe/Stockholm"), periods=24, freq="h")
         h_utc = hours.tz_convert("UTC").tz_localize(None).values.astype("datetime64[ns]")
@@ -261,6 +262,8 @@ def known_unavailability(umm: pd.DataFrame, days: pd.DatetimeIndex, area: str,
     return pd.DataFrame(out, index=pd.DatetimeIndex(days, name="delivery_day"), columns=range(24))
 
 
-def nuclear_outage_features(umm: pd.DataFrame, days: pd.DatetimeIndex) -> dict[str, pd.DataFrame]:
+def nuclear_outage_features(umm: pd.DataFrame, days: pd.DatetimeIndex,
+                            lead_days: int = 1) -> dict[str, pd.DataFrame]:
     """{f'nuclear_out_{area}': (day x hour) MW} for every area in the UMM table."""
-    return {f"nuclear_out_{a}": known_unavailability(umm, days, a) for a in sorted(umm.area.unique())}
+    return {f"nuclear_out_{a}": known_unavailability(umm, days, a, lead_days=lead_days)
+            for a in sorted(umm.area.unique())}

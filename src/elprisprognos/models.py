@@ -94,7 +94,12 @@ class LEAR(Model):
 
     def __init__(self, window_days: int = 364, daily_exog: pd.DataFrame | None = None,
                  hourly_exog: dict[str, pd.DataFrame] | None = None,
-                 price_exog: dict[str, pd.DataFrame] | None = None, name: str | None = None):
+                 price_exog: dict[str, pd.DataFrame] | None = None, name: str | None = None,
+                 horizon: int = 1):
+        # horizon h: the forecast is issued on D-h, so the newest known prices are
+        # those of D-h (direct multi-step strategy). h = 1 is the day-ahead model.
+        self.horizon = horizon
+        self.lags = self.LAGS if horizon == 1 else tuple(sorted({horizon, horizon + 1, horizon + 2, 7}))
         self.window_days = window_days
         self.daily_exog = daily_exog
         self.hourly_exog = hourly_exog or {}
@@ -110,7 +115,7 @@ class LEAR(Model):
         parts = []
         for name, frame in self.price_exog.items():
             x = np.arcsinh((frame.reindex(days).to_numpy(dtype=float) - med) / mad)
-            parts += self._lagged(x, idx, (1,))  # D-1 only: same-auction prices for D are unknown
+            parts += self._lagged(x, idx, (self.horizon,))  # newest known day only (D-h)
         if self.daily_exog is not None:
             parts.append(self.daily_exog.reindex(days).to_numpy()[idx])
         for name, frame in self.hourly_exog.items():
@@ -121,24 +126,27 @@ class LEAR(Model):
         return parts
 
     def predict(self, history, target_day):
-        max_lag = max(self.LAGS)
+        max_lag = max(self.lags)
+        nph = self.horizon  # placeholder rows D-h+1 .. D (unknown prices)
         hist = history.iloc[-(self.window_days + max_lag):]
-        # append a placeholder row for the target day so lags line up; its
+        # append placeholder rows up to the target day so lags line up; their
         # price values are never used as features or targets.
-        raw = np.vstack([hist.to_numpy(), np.full(24, np.nan)])
-        days = hist.index.append(pd.DatetimeIndex([target_day]))
+        if hist.index[-1] != target_day - pd.Timedelta(days=nph):
+            raise ValueError(f"{self.name}: history must end {nph} day(s) before the target")
+        raw = np.vstack([hist.to_numpy(), np.full((nph, 24), np.nan)])
+        days = hist.index.append(pd.date_range(end=target_day, periods=nph, freq="D"))
         dows = days.dayofweek.to_numpy()
 
-        train = raw[:-1]
+        train = raw[:-nph]
         med = np.median(train)
         mad = np.median(np.abs(train - med)) * 1.4826 or 1.0
         z = np.arcsinh((raw - med) / mad)
 
         def features(idx):
-            parts = self._lagged(z, idx, self.LAGS) + [np.eye(7)[dows[idx]]]
-            return np.hstack(parts + self._exog_block(days, idx, len(raw) - 1, med, mad))
+            parts = self._lagged(z, idx, self.lags) + [np.eye(7)[dows[idx]]]
+            return np.hstack(parts + self._exog_block(days, idx, len(raw) - nph, med, mad))
 
-        train_idx = np.arange(max_lag, len(raw) - 1)
+        train_idx = np.arange(max_lag, len(raw) - nph)
         X = features(train_idx)
         x_new = features(np.array([len(raw) - 1]))
         # drop training days with missing exogenous data (e.g. before a source starts)
@@ -176,7 +184,9 @@ class GBM(Model):
 
     def __init__(self, window_days: int = 728, daily_exog: pd.DataFrame | None = None,
                  hourly_exog: dict[str, pd.DataFrame] | None = None,
-                 price_exog: dict[str, pd.DataFrame] | None = None, name: str = "gbm"):
+                 price_exog: dict[str, pd.DataFrame] | None = None, name: str = "gbm",
+                 horizon: int = 1):
+        self.horizon = horizon      # see LEAR: newest known prices are D-h
         self.window_days = window_days
         self.daily_exog = daily_exog
         self.hourly_exog = hourly_exog or {}
@@ -195,10 +205,11 @@ class GBM(Model):
         def daily(vec):     # (n,) -> (n*24,)
             return np.repeat(vec, 24)
 
+        h = self.horizon
         cols = [hours, daily(days.dayofweek.to_numpy()[idx]).astype(float)]
-        for lag in (1, 2, 7):
+        for lag in sorted({h, h + 1, 7}):
             cols.append(per_hour(z[idx - lag]))
-        d1 = z[idx - 1]
+        d1 = z[idx - h]   # newest known day
         cols += [daily(d1.mean(1)), daily(d1.min(1)), daily(d1.max(1)), daily(d1[:, -1])]
         if self.daily_exog is not None:
             de = self.daily_exog.reindex(days).to_numpy(dtype=float)[idx]
@@ -207,22 +218,25 @@ class GBM(Model):
             x = frame.reindex(days).to_numpy(dtype=float)[idx]
             cols += [per_hour(x), daily(x.mean(1))]
         for frame in self.price_exog.values():
-            x = np.arcsinh((frame.reindex(days).to_numpy(dtype=float) - med) / mad)[idx - 1]  # D-1 only
+            x = np.arcsinh((frame.reindex(days).to_numpy(dtype=float) - med) / mad)[idx - h]  # D-h only
             cols += [per_hour(x), daily(x.mean(1))]
         return np.column_stack(cols)
 
     def predict(self, history, target_day):
         import lightgbm as lgb
 
+        nph = self.horizon
         hist = history.iloc[-(self.window_days + 7):]
-        raw = np.vstack([hist.to_numpy(), np.full(24, np.nan)])
-        days = hist.index.append(pd.DatetimeIndex([target_day]))
-        train = raw[:-1]
+        if hist.index[-1] != target_day - pd.Timedelta(days=nph):
+            raise ValueError(f"{self.name}: history must end {nph} day(s) before the target")
+        raw = np.vstack([hist.to_numpy(), np.full((nph, 24), np.nan)])
+        days = hist.index.append(pd.date_range(end=target_day, periods=nph, freq="D"))
+        train = raw[:-nph]
         med = np.median(train)
         mad = np.median(np.abs(train - med)) * 1.4826 or 1.0
         z = np.arcsinh((raw - med) / mad)
 
-        train_idx = np.arange(7, len(raw) - 1)
+        train_idx = np.arange(7 + nph - 1, len(raw) - nph)
         X = self._features(z, days, train_idx, med, mad)
         y = z[train_idx].reshape(-1)
         x_new = self._features(z, days, np.array([len(raw) - 1]), med, mad)

@@ -107,7 +107,8 @@ def _metrics(d):
 def build(root: Path = ROOT) -> Path:
     fc = pd.read_parquet(root / "live" / "forecasts.parquet")
     m = load_matrix("SE3", root / "data")
-    d = scorecard(fc, m)
+    d_all = scorecard(fc, m)
+    d = d_all[d_all.horizon == 1]
     last_day = d.delivery_day.max()
     tom = d[d.delivery_day == last_day].sort_values("hour")
     issued = tom.issued_at.iloc[0]
@@ -152,6 +153,34 @@ def build(root: Path = ROOT) -> Path:
     src = tom.source.iloc[0]
     badge = {"live": "issued before gate closure", "backfill": "backfilled after gate closure",
              "backtest": "backtest"}[src]
+
+    # ---- next 7 days: every horizon from the latest issue day
+    issue_day = last_day - pd.Timedelta(days=1)
+    week = d_all[d_all.delivery_day - pd.to_timedelta(d_all.horizon, unit="D") == issue_day] \
+        .sort_values(["delivery_day", "hour"])
+    wl = [f"{dd:%a %d %b}" if h == 0 else "" for dd, h in zip(week.delivery_day, week.hour)]
+    chart_week = fan_svg(wl, q(week, "q0.05"), q(week, "q0.25"), q(week, "q0.50"), q(week, "q0.75"),
+                         q(week, "q0.95"), actual=q(week, "actual"), every=24,
+                         title=f"Forecasts issued {issue_day:%Y-%m-%d} for the next 7 days")
+    week_rows = []
+    for (dd, h), g in week.groupby(["delivery_day", "horizon"]):
+        act = f"{g.actual.mean():.1f}" if g.actual.notna().all() else "–"
+        week_rows.append(f"<tr><td>{dd:%a %d %b}</td><td>{h}</td><td>{g.point.mean():.1f}</td>"
+                         f"<td>{g['q0.05'].mean():.0f}–{g['q0.95'].mean():.0f}</td>"
+                         f"<td>{g.point.max():.0f} at {int(g.loc[g.point.idxmax(), 'hour']):02d}:00</td>"
+                         f"<td>{act}</td></tr>")
+
+    # ---- accuracy by horizon: live (issued before gate closure) and test-year backtest
+    hz_rows = []
+    for h in sorted(d_all.horizon.unique()):
+        dh = d_all[d_all.horizon == h]
+        live_m = _metrics(dh[dh.source == "live"])
+        bt = _metrics(dh[(dh.source == "backtest") & (dh.delivery_day >= "2025-12-15")])
+        lv = (f"<td>{live_m['days']}</td><td>{live_m['mae']:.1f}</td><td>{live_m['naive']:.1f}</td>"
+              f"<td>{live_m['c90']:.0%}</td>") if live_m else "<td>0</td><td colspan='3'>–</td>"
+        bts = (f"<td>{bt['mae']:.1f}</td><td>{bt['naive']:.1f}</td><td>{bt['c90']:.0%}</td>"
+               if bt else "<td colspan='3'>–</td>")
+        hz_rows.append(f"<tr><td>{h}</td>{lv}{bts}</tr>")
 
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -202,20 +231,36 @@ details {{ margin-top:8px; }}
 <details><summary class="note">Hourly values</summary>
 <table><tr><th>Hour</th><th>Point</th><th>50 % interval</th><th>90 % interval</th></tr>{hourly}</table></details>
 
-<h2>Last 14 delivery days</h2>
+<h2>Next 7 days</h2>
+<p class="note">Issued {issue_day:%A %d %B} ({badge}). Day 1 is tomorrow's auction; days 2–7 are not traded yet and
+come from separate models that only use what is known today (weather forecasts with the matching lead time,
+announced nuclear outages, prices up to today).</p>
+{chart_week}
+<table><tr><th>Delivery day</th><th>Days ahead</th><th>Mean</th><th>90 % band</th><th>Peak</th><th>Published</th></tr>
+{''.join(week_rows)}</table>
+
+<h2>Last 14 delivery days (day-ahead)</h2>
 {chart2}
 
-<h2>Track record</h2>
+<h2>Track record, day-ahead</h2>
 <table><tr><th></th><th>Days</th><th>MAE</th><th>Naive MAE</th><th>50 % cover</th><th>90 % cover</th></tr>
 {''.join(rows)}</table>
 <p class="note">MAE in EUR/MWh. Naive = the weekday rule (D-7 on Mon/Sat/Sun, else D-1). A well calibrated
 forecast covers 50 % and 90 % of outcomes with its 50 % and 90 % intervals.</p>
 
+<h2>Accuracy by horizon</h2>
+<table><tr><th>Days ahead</th><th>Live days</th><th>Live MAE</th><th>Naive MAE</th><th>Live 90 % cover</th>
+<th>Backtest MAE</th><th>Naive MAE</th><th>Backtest 90 % cover</th></tr>
+{''.join(hz_rows)}</table>
+<p class="note">Backtest = test year 2025-12-15 – 2026-12-14. Naive for 2+ days ahead = hour-wise mean of the
+last 7 known days, the best naive forecast at those horizons.</p>
+
 <h2>Method</h2>
-<p class="note">Mean of LEAR and LightGBM, re-estimated every day on two years of data: SE3 and neighbouring
-prices up to D-1, weather forecasts issued at least 48 h ahead (Open-Meteo), the TSO load forecast, hydro
-reservoir levels and nuclear outages as announced in REMIT UMMs before gate closure (ENTSO-E).
-Quantiles come from the ensemble's own errors over the last 182 days, measured on an asinh scale.
+<p class="note">Mean of LEAR and LightGBM, re-estimated every day on two years of data, one model per horizon
+(1–7 days ahead). Inputs are only what is known on the issue day: SE3 and neighbouring prices up to that day,
+weather forecasts issued at least horizon + 1 days before delivery (Open-Meteo), the TSO load forecast
+(day-ahead only), hydro reservoir levels and nuclear outages as announced in REMIT UMMs (ENTSO-E).
+Quantiles come from each horizon's own errors over the last 182 days, measured on an asinh scale.
 Code: <a href="https://github.com/antEVgre/Elprisprognos">github.com/antEVgre/Elprisprognos</a>. Built {pd.Timestamp.now(tz=TZ):%Y-%m-%d %H:%M}.</p>
 </main></body></html>"""
     out = root / "live" / "dashboard.html"
