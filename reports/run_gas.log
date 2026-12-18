@@ -1,0 +1,37 @@
+
+== validation 2024-12-15..2025-12-14 (510s) ==
+                            MAE    RMSE   rMAE   bias
+model                                                
+lear_cal_nb_ent_umm      17.263  26.673  0.662 -3.343
+lear_cal_nb_ent_umm_gas  17.320  26.668  0.665 -3.341
+lear_cal_nb              17.444  27.897  0.669 -3.708
+lear_cal_nb_gas          17.492  27.824  0.671 -3.271
+lear_cal                 17.894  28.141  0.687 -3.543
+lear_cal_gas             17.965  28.098  0.689 -2.932
+naive_weekday            26.064  39.615  1.000  0.754
+lear_cal_nb_ent_umm_gas      MAE 17.32 vs 17.26  DM stat +1.44  p 0.151
+lear_cal_nb_gas              MAE 17.49 vs 17.44  DM stat +0.70  p 0.484
+lear_cal_gas                 MAE 17.97 vs 17.89  DM stat +0.91  p 0.361
+
+== test 2025-12-15..2026-12-14 (1800s) ==
+                            MAE    RMSE   rMAE   bias
+model                                                
+ens_full_umm_wx_gas      18.215  26.539  0.538 -4.563
+ens_full_umm_wx          18.283  26.653  0.540 -4.496
+lear_full_umm_wx         19.206  27.521  0.568 -3.721
+lear_full_umm_wx_gas     19.323  27.660  0.571 -3.825
+gbm_full_umm_wx_gas      20.112  29.726  0.594 -5.301
+gbm_full_umm_wx          20.331  29.966  0.601 -5.270
+lear_cal_nb_ent_umm      21.003  30.667  0.621 -3.666
+lear_cal_nb_ent_umm_gas  21.102  30.802  0.624 -5.066
+lear_cal_nb              22.029  31.905  0.651 -5.328
+lear_cal_nb_gas          22.049  31.856  0.652 -5.295
+lear_cal_gas             22.441  32.439  0.663 -6.535
+lear_cal                 22.812  33.320  0.674 -8.222
+naive_weekday            33.840  47.715  1.000 -0.777
+ens_full_umm_wx_gas          MAE 18.22 vs 18.28  DM stat -0.85  p 0.396
+lear_full_umm_wx_gas         MAE 19.32 vs 19.21  DM stat +1.30  p 0.194
+gbm_full_umm_wx_gas          MAE 20.11 vs 20.33  DM stat -1.76  p 0.078
+lear_cal_nb_ent_umm_gas      MAE 21.10 vs 21.00  DM stat +0.69  p 0.488
+lear_cal_nb_gas              MAE 22.05 vs 22.03  DM stat +0.19  p 0.848
+lear_cal_gas                 MAE 22.44 vs 22.81  DM stat -1.80  p 0.072

@@ -1,0 +1,190 @@
+{
+  "validation": {
+    "metrics": [
+      {
+        "model": "lear_cal_nb_ent_umm",
+        "MAE": 17.2629,
+        "RMSE": 26.6727,
+        "rMAE": 0.6623,
+        "bias": -3.3434
+      },
+      {
+        "model": "lear_cal_nb_ent_umm_gas",
+        "MAE": 17.3199,
+        "RMSE": 26.668,
+        "rMAE": 0.6645,
+        "bias": -3.341
+      },
+      {
+        "model": "lear_cal_nb",
+        "MAE": 17.4436,
+        "RMSE": 27.8975,
+        "rMAE": 0.6693,
+        "bias": -3.7077
+      },
+      {
+        "model": "lear_cal_nb_gas",
+        "MAE": 17.4918,
+        "RMSE": 27.8239,
+        "rMAE": 0.6711,
+        "bias": -3.2714
+      },
+      {
+        "model": "lear_cal",
+        "MAE": 17.894,
+        "RMSE": 28.1409,
+        "rMAE": 0.6865,
+        "bias": -3.5426
+      },
+      {
+        "model": "lear_cal_gas",
+        "MAE": 17.9653,
+        "RMSE": 28.0984,
+        "rMAE": 0.6893,
+        "bias": -2.9323
+      },
+      {
+        "model": "naive_weekday",
+        "MAE": 26.0642,
+        "RMSE": 39.6152,
+        "rMAE": 1.0,
+        "bias": 0.7544
+      }
+    ],
+    "dm_gas_vs_base": {
+      "lear_cal_nb_ent_umm_gas": [
+        1.4354948243546888,
+        0.15114614213808064
+      ],
+      "lear_cal_nb_gas": [
+        0.7004781144958505,
+        0.4836287681535347
+      ],
+      "lear_cal_gas": [
+        0.9133356535384186,
+        0.36106603632959655
+      ]
+    }
+  },
+  "test": {
+    "metrics": [
+      {
+        "model": "ens_full_umm_wx_gas",
+        "MAE": 18.215,
+        "RMSE": 26.5392,
+        "rMAE": 0.5383,
+        "bias": -4.5629
+      },
+      {
+        "model": "ens_full_umm_wx",
+        "MAE": 18.2834,
+        "RMSE": 26.6528,
+        "rMAE": 0.5403,
+        "bias": -4.4956
+      },
+      {
+        "model": "lear_full_umm_wx",
+        "MAE": 19.2057,
+        "RMSE": 27.521,
+        "rMAE": 0.5676,
+        "bias": -3.7208
+      },
+      {
+        "model": "lear_full_umm_wx_gas",
+        "MAE": 19.3231,
+        "RMSE": 27.6601,
+        "rMAE": 0.571,
+        "bias": -3.8251
+      },
+      {
+        "model": "gbm_full_umm_wx_gas",
+        "MAE": 20.1124,
+        "RMSE": 29.7262,
+        "rMAE": 0.5943,
+        "bias": -5.3008
+      },
+      {
+        "model": "gbm_full_umm_wx",
+        "MAE": 20.3308,
+        "RMSE": 29.9664,
+        "rMAE": 0.6008,
+        "bias": -5.2705
+      },
+      {
+        "model": "lear_cal_nb_ent_umm",
+        "MAE": 21.003,
+        "RMSE": 30.6668,
+        "rMAE": 0.6207,
+        "bias": -3.666
+      },
+      {
+        "model": "lear_cal_nb_ent_umm_gas",
+        "MAE": 21.1025,
+        "RMSE": 30.8023,
+        "rMAE": 0.6236,
+        "bias": -5.0658
+      },
+      {
+        "model": "lear_cal_nb",
+        "MAE": 22.0291,
+        "RMSE": 31.9051,
+        "rMAE": 0.651,
+        "bias": -5.3279
+      },
+      {
+        "model": "lear_cal_nb_gas",
+        "MAE": 22.0494,
+        "RMSE": 31.8561,
+        "rMAE": 0.6516,
+        "bias": -5.2947
+      },
+      {
+        "model": "lear_cal_gas",
+        "MAE": 22.4405,
+        "RMSE": 32.4389,
+        "rMAE": 0.6631,
+        "bias": -6.5354
+      },
+      {
+        "model": "lear_cal",
+        "MAE": 22.8123,
+        "RMSE": 33.3205,
+        "rMAE": 0.6741,
+        "bias": -8.2215
+      },
+      {
+        "model": "naive_weekday",
+        "MAE": 33.8396,
+        "RMSE": 47.7145,
+        "rMAE": 1.0,
+        "bias": -0.7767
+      }
+    ],
+    "dm_gas_vs_base": {
+      "ens_full_umm_wx_gas": [
+        -0.8491275782196482,
+        0.3958103062096452
+      ],
+      "lear_full_umm_wx_gas": [
+        1.29995831651036,
+        0.19361525604016805
+      ],
+      "gbm_full_umm_wx_gas": [
+        -1.763263926577333,
+        0.07785598640447766
+      ],
+      "lear_cal_nb_ent_umm_gas": [
+        0.6928425879615957,
+        0.48840834240668185
+      ],
+      "lear_cal_nb_gas": [
+        0.19167068231740406,
+        0.8480001722856292
+      ],
+      "lear_cal_gas": [
+        -1.7962541368437805,
+        0.07245410832225874
+      ]
+    }
+  }
+}

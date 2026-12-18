@@ -83,6 +83,21 @@ def test_entsoe_features_respect_publication_lags(tmp_path):
     assert d >= week_start + pd.Timedelta(days=7 + 3)
 
 
+def test_gas_features_use_closes_up_to_d_minus_2():
+    from elprisprognos.gas import gas_features
+    trading = pd.bdate_range("2026-01-01", "2026-02-27")
+    ttf = pd.Series(np.arange(len(trading), dtype=float) + 30, index=trading)
+    days = pd.date_range("2026-01-20", "2026-02-20")
+    before = gas_features(ttf, days)
+    for d in days:
+        poisoned = ttf.copy()
+        poisoned[poisoned.index > d - pd.Timedelta(days=2)] = 1e6  # D-1 close is not known at gate closure
+        after = gas_features(poisoned, pd.DatetimeIndex([d]))
+        pd.testing.assert_frame_equal(before.loc[[d]], after)
+    # Monday delivery: forecast made on Sunday uses Friday's close (2026-02-13 for 2026-02-16)
+    assert before.loc["2026-02-16", "ttf_d2"] == ttf["2026-02-13"]
+
+
 def test_multi_day_horizon_uses_only_prices_up_to_issue_day(matrix):
     """A forecast issued h days ahead may only see prices (own and neighbour) up to D-h."""
     h = 3
