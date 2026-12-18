@@ -1,8 +1,10 @@
 # Daily SE3 forecast for the next 7 days, issued before day-ahead gate closure (12:00 CET/CEST).
 #
 # 08:45 UTC = 09:45 CET in winter, 10:45 CEST in summer. GitHub may start
-# scheduled jobs late at busy times; every forecast stores its issue time and
-# only those issued before gate closure count as "live" in the track record.
+# scheduled jobs late (hours, at busy times) or skip them, so an earlier 06:15 UTC
+# run is a backup; the later run replaces it when it finishes in time. Every
+# forecast stores its issue time, only those finished before gate closure count
+# as "live", and a late run never overwrites a live forecast.
 #
 # Needs the repository secret ENTSOE_API_KEY. The first run downloads the full
 # history (~2 hours, mostly ENTSO-E; weather for lead times 3-7 days is added on the
@@ -15,6 +17,7 @@ name: Daily forecast
 
 on:
   schedule:
+    - cron: "15 6 * * *"    # backup forecast, in case the next one is delayed
     - cron: "45 8 * * *"    # forecast for tomorrow, before gate closure
     - cron: "20 12 * * *"   # 13:20 CET / 14:20 CEST: add the published auction prices
   workflow_dispatch:

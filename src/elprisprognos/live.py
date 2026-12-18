@@ -120,13 +120,25 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
     done = pd.Timestamp.now(tz="UTC") if now is None else now
     new["issued_at"] = done
     new["source"] = "live" if done < gate_closure(issue_day + pd.Timedelta(days=1)) else "backfill"
-    keys = set(zip(new.delivery_day, new.horizon))
-    keep = [k not in keys for k in zip(store.delivery_day, store.horizon)]
-    out = (pd.concat([store[keep], new], ignore_index=True)
-           .sort_values(["horizon", "delivery_day", "hour"]))
+    out = merge_into_store(store, new)
     live_dir.mkdir(parents=True, exist_ok=True)
     out.to_parquet(path, index=False)
     return new
+
+
+def merge_into_store(store: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """Replace stored rows that have the same (delivery day, horizon) as ``new``.
+
+    Exception: a live forecast is never overwritten by a backfill one, so a late
+    run (e.g. a delayed cron after gate closure) cannot erase the record of what
+    was actually forecast in time."""
+    live = set(zip(store.delivery_day[store.source == "live"], store.horizon[store.source == "live"]))
+    new = new[[s == "live" or k not in live
+               for s, k in zip(new.source, zip(new.delivery_day, new.horizon))]]
+    keys = set(zip(new.delivery_day, new.horizon))
+    keep = [k not in keys for k in zip(store.delivery_day, store.horizon)]
+    return (pd.concat([store[keep], new], ignore_index=True)
+            .sort_values(["horizon", "delivery_day", "hour"]))
 
 
 def scorecard(fc: pd.DataFrame, m: pd.DataFrame) -> pd.DataFrame:
