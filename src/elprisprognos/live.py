@@ -147,17 +147,16 @@ def scorecard(fc: pd.DataFrame, m: pd.DataFrame) -> pd.DataFrame:
     Naive for h = 1: the weekday rule (D-7 on Mon/Sat/Sun, else D-1). For h > 1:
     the hour-wise mean of the 7 days up to the issue day, the best of the naive
     forecasts at those horizons in the backtest."""
+    from .live_eval import benchmark_matrix   # here: live_eval imports this module
     d = fc.copy()
     if "horizon" not in d:
         d["horizon"] = 1
     d["actual"] = [m.at[dd, h] if dd in m.index else np.nan for dd, h in zip(d.delivery_day, d.hour)]
-    wk = d.delivery_day.dt.dayofweek.map(lambda w: 7 if w in (0, 5, 6) else 1)
-    ref = d.delivery_day - pd.to_timedelta(wk, unit="D")
-    weekday = np.array([m.at[r, h] if r in m.index else np.nan for r, h in zip(ref, d.hour)])
-    mean7 = m.rolling(7, min_periods=7).mean()
-    issue = d.delivery_day - pd.to_timedelta(d.horizon, unit="D")
-    last7 = np.array([mean7.at[i, h] if i in mean7.index else np.nan for i, h in zip(issue, d.hour)])
-    d["naive"] = np.where(d.horizon == 1, weekday, last7)
+    d["naive"] = np.nan
+    for h in d.horizon.unique():
+        sel = d.horizon == h
+        b = benchmark_matrix(m, int(h)).stack()
+        d.loc[sel, "naive"] = b.reindex(list(zip(d.delivery_day[sel], d.hour[sel]))).to_numpy()
     return d
 
 

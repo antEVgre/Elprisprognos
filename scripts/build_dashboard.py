@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from elprisprognos.data import load_matrix  # noqa: E402
 from elprisprognos.live import TZ, scorecard  # noqa: E402
+from elprisprognos.live_eval import MIN_DAYS_DM, update_scores  # noqa: E402
 
 W, H, PAD_L, PAD_R, PAD_T, PAD_B = 760, 260, 48, 12, 12, 28
 
@@ -170,17 +171,28 @@ def build(root: Path = ROOT) -> Path:
                          f"<td>{g.point.max():.0f} at {int(g.loc[g.point.idxmax(), 'hour']):02d}:00</td>"
                          f"<td>{act}</td></tr>")
 
-    # ---- accuracy by horizon: live (issued before gate closure) and test-year backtest
-    hz_rows = []
+    # ---- live scoreboard (writes live/scores.csv) next to the test-year backtest
+    _, board = update_scores(root / "live", m)
+    board = board.set_index("horizon") if not board.empty else board
+    pt_rows, iv_rows = [], []
     for h in sorted(d_all.horizon.unique()):
         dh = d_all[d_all.horizon == h]
-        live_m = _metrics(dh[dh.source == "live"])
         bt = _metrics(dh[(dh.source == "backtest") & (dh.delivery_day >= "2025-12-15")])
-        lv = (f"<td>{live_m['days']}</td><td>{live_m['mae']:.1f}</td><td>{live_m['naive']:.1f}</td>"
-              f"<td>{live_m['c90']:.0%}</td>") if live_m else "<td>0</td><td colspan='3'>–</td>"
-        bts = (f"<td>{bt['mae']:.1f}</td><td>{bt['naive']:.1f}</td><td>{bt['c90']:.0%}</td>"
-               if bt else "<td colspan='3'>–</td>")
-        hz_rows.append(f"<tr><td>{h}</td>{lv}{bts}</tr>")
+        bt_pt = f"<td>{bt['mae']:.1f}</td><td>{bt['naive']:.1f}</td>" if bt else "<td colspan='2'>–</td>"
+        bt_iv = f"<td>{bt['c90']:.0%}</td>" if bt else "<td>–</td>"
+        if h in board.index:
+            r = board.loc[h]
+            dm = f"{r.dm_p:.2f}" if pd.notna(r.dm_p) else "–"
+            pt_rows.append(f"<tr><td>{h}</td><td>{r.days:.0f}</td><td>{r.mae:.1f}</td><td>{r.mae_naive:.1f}</td>"
+                           f"<td>{r.mae_week:.1f}</td><td>{r.mae_last:.1f}</td><td>{r.skill:+.0%}</td>"
+                           f"<td>{dm}</td>{bt_pt}</tr>")
+            iv_rows.append(f"<tr><td>{h}</td><td>{r.days:.0f}</td><td>{r.pinball:.1f}</td>"
+                           f"<td>{r.pinball_naive:.1f}</td><td>{r.cover50:.0%}</td><td>{r.cover90:.0%}</td>"
+                           f"{bt_iv}</tr>")
+        else:
+            pt_rows.append(f"<tr><td>{h}</td><td>0</td><td colspan='6'>no settled live forecast yet</td>{bt_pt}</tr>")
+            iv_rows.append(f"<tr><td>{h}</td><td>0</td><td colspan='4'>–</td>{bt_iv}</tr>")
+    n_live = int(board.days.sum()) if not board.empty else 0
 
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -248,12 +260,22 @@ announced nuclear outages, prices up to today).</p>
 <p class="note">MAE in EUR/MWh. Naive = the weekday rule (D-7 on Mon/Sat/Sun, else D-1). A well calibrated
 forecast covers 50 % and 90 % of outcomes with its 50 % and 90 % intervals.</p>
 
-<h2>Accuracy by horizon</h2>
-<table><tr><th>Days ahead</th><th>Live days</th><th>Live MAE</th><th>Naive MAE</th><th>Live 90 % cover</th>
-<th>Backtest MAE</th><th>Naive MAE</th><th>Backtest 90 % cover</th></tr>
-{''.join(hz_rows)}</table>
-<p class="note">Backtest = test year 2025-12-15 – 2026-12-14. Naive for 2+ days ahead = hour-wise mean of the
-last 7 known days, the best naive forecast at those horizons.</p>
+<h2>Live scoreboard</h2>
+<p class="note">Out-of-sample: only forecasts finished before gate closure on the issue day, scored once the
+auction price is published. Settled forecasts so far: {n_live}. With few days the differences are mostly noise;
+the Diebold-Mariano p-value (model vs naive, daily MAE) is shown from {MIN_DAYS_DM} days per horizon.
+Daily scores: <a href="https://github.com/antEVgre/Elprisprognos/blob/main/live/scores.csv">live/scores.csv</a>.</p>
+<table><tr><th>Days ahead</th><th>Days</th><th>MAE</th><th>Naive</th><th>Same day last week</th>
+<th>Latest known day</th><th>Skill vs naive</th><th>DM p</th><th>Backtest MAE</th><th>Backtest naive</th></tr>
+{''.join(pt_rows)}</table>
+<p class="note">MAE in EUR/MWh. Naive = weekday rule for 1 day ahead (D-7 on Mon/Sat/Sun, else D-1), hour-wise
+mean of the last 7 known days for 2+ days ahead: the best naive forecast in the backtest. Skill = 1 − MAE / naive MAE.
+Backtest = test year 2025-12-15 – 2026-12-14.</p>
+<table><tr><th>Days ahead</th><th>Days</th><th>Pinball</th><th>Naive pinball</th><th>50 % cover</th>
+<th>90 % cover</th><th>Backtest 90 % cover</th></tr>
+{''.join(iv_rows)}</table>
+<p class="note">Pinball loss averaged over the 5–95 % quantiles (lower is better). The benchmark is the naive forecast
+with empirical quantiles of its own errors over the last 182 known days.</p>
 
 <h2>Method</h2>
 <p class="note">Mean of LEAR and LightGBM, re-estimated every day on two years of data, one model per horizon

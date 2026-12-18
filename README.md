@@ -215,8 +215,9 @@ published auction prices to the dashboard.
   forecasts issued before 12:00 CET on the issue day are labelled `live`; anything made later (e.g. a manual re-run)
   is `backfill` and kept out of the live track record.
 * `live/dashboard.html`, published at **https://antevgre.github.io/Elprisprognos/**: tomorrow's forecast
-  with intervals, the next 7 days, the last 14 days against outcomes, and the track record (MAE, naive MAE, interval coverage) for live forecasts
-  next to the backtest, per horizon.
+  with intervals, the next 7 days, the last 14 days against outcomes, and the live scoreboard (MAE against three benchmarks, pinball loss, interval coverage) per
+  horizon next to the backtest.
+* `live/scores.csv`: one row per settled live forecast (delivery day x horizon).
 
 ```bash
 python scripts/forecast_live.py                    # forecast the next 7 days
@@ -224,9 +225,35 @@ python scripts/forecast_live.py --issue-day 2026-12-16 --no-update
 python scripts/forecast_live.py --actuals-only     # after the auction: add published prices
 ```
 
-The job needs the repository secret `ENTSOE_API_KEY`. The live track record is the only
-evaluation that no modelling choice can have been tuned on; it will be reported once it
-covers a few months.
+The job needs the repository secret `ENTSOE_API_KEY`.
+
+### Live evaluation
+
+The live track record is the only evaluation that no modelling choice can have been
+tuned on, so it is scored automatically
+([`live_eval.py`](src/elprisprognos/live_eval.py)). Every time the dashboard is rebuilt
+(after the morning forecast and after the auction at 13:20 CET), each forecast whose
+delivery day has a published price is scored, per horizon:
+
+* **What counts:** only forecasts labelled `live` *and* finished before 12:00 CET on the
+  issue day. The deadline is re-checked from the stored issue time rather than trusting
+  the label. Backtest and backfill rows are never mixed in.
+* **Point forecast:** MAE against three benchmarks that use only prices known on the
+  issue day: the naive forecast that was best in the backtest (weekday rule for day-ahead,
+  mean of the last 7 known days for 2+ days), the same weekday one week back, and the
+  latest known day. Skill = 1 − MAE / naive MAE.
+* **Intervals:** pinball loss over the 5–95 % quantiles and the coverage of the 50 % and
+  90 % intervals. The benchmark is the naive forecast with empirical quantiles of its own
+  errors over the last 182 known days, so the quantiles face a probabilistic benchmark,
+  not just a point one.
+* **Significance:** with a handful of days, differences are mostly noise. A
+  Diebold-Mariano p-value (daily MAE, model vs naive) is shown once a horizon has 30
+  settled days.
+
+Results: the *Live scoreboard* on the dashboard, and one row per delivery day and
+horizon in [`live/scores.csv`](live/scores.csv). The first settled live forecast
+(18 December 2026, day-ahead) had an MAE of 8.5 EUR/MWh against 47.8 for the naive
+benchmark. One day says nothing about skill; it shows that the pipeline works end to end.
 
 ## Method
 
@@ -317,6 +344,7 @@ scripts/forecast_live.py       daily live forecast (incremental data update + fo
 scripts/run_horizons.py        back-test of the 1–7 day direct models
 scripts/build_dashboard.py     live/dashboard.html
 src/elprisprognos/live.py      live forecast store, gate-closure timing, scorecard
+src/elprisprognos/live_eval.py live out-of-sample scoring against benchmarks
 .github/workflows/             daily schedule
 tests/                         leakage and DST tests
 ```
