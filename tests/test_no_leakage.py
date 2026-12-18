@@ -96,3 +96,23 @@ def test_gas_features_use_closes_up_to_d_minus_2():
         pd.testing.assert_frame_equal(before.loc[[d]], after)
     # Monday delivery: forecast made on Sunday uses Friday's close (2026-02-13 for 2026-02-16)
     assert before.loc["2026-02-16", "ttf_d2"] == ttf["2026-02-13"]
+
+
+def test_multi_day_horizon_uses_only_prices_up_to_issue_day(matrix):
+    """A forecast issued h days ahead may only see prices (own and neighbour) up to D-h."""
+    h = 3
+    neighbour = matrix * 0.9 + 5
+    models = [LEAR(250, price_exog={"nb": neighbour}, horizon=h, name="lear_h3"),
+              GBM(200, price_exog={"nb": neighbour}, horizon=h, name="gbm_h3")]
+    day = matrix.index[400]
+    before = forecast_day(models, matrix, day, horizon=h)
+
+    issue = day - pd.Timedelta(days=h)
+    tampered, nb_t = matrix.copy(), neighbour.copy()
+    tampered.loc[issue + pd.Timedelta(days=1):] = 1e6
+    nb_t.loc[issue + pd.Timedelta(days=1):] = 1e6
+    models_t = [LEAR(250, price_exog={"nb": nb_t}, horizon=h, name="lear_h3"),
+                GBM(200, price_exog={"nb": nb_t}, horizon=h, name="gbm_h3")]
+    after = forecast_day(models_t, tampered, day, horizon=h)
+    for m in models:
+        np.testing.assert_allclose(before[m.name], after[m.name])

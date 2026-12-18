@@ -169,24 +169,57 @@ gate closure. Two daily columns were added to each model, nothing else changed: 
   known close), and month-end jumps when the front-month contract rolls (e.g. +37 % on
   2019-09-30). A day-ahead gas price would be the cleaner signal but has no free history.
 
+## Forecasts 2–7 days ahead
+
+Day-ahead is what the auction needs, but a trader or a battery operator also plans the rest of
+the week. Days 2–7 use **direct models**: a separate LEAR and LightGBM for each horizon h,
+trained on what is known on the issue day D-h (prices up to D-h, weather forecasts issued
+h + 1 days before delivery, reservoir levels and nuclear UMMs as known on D-h; the TSO load
+forecast only exists for tomorrow and is left out). Iterating the day-ahead model on its own
+forecasts was rejected: errors compound and the weather inputs it was trained on do not exist
+that far ahead. Specification fixed before running, evaluated once on the test year:
+
+| Days ahead | Ensemble MAE | Best naive MAE | Skill | Pinball | Cover 50 / 90 % |
+|---|---|---|---|---|---|
+| 1 | 18.3 | 32.3 (D-1) | 43 % | 7.1 | 50 / 89 |
+| 2 | 24.3 | 34.9 (mean of last 7 known days) | 30 % | 9.0 | 48 / 87 |
+| 3 | 26.7 | 35.7 | 25 % | 9.7 | 48 / 86 |
+| 4 | 29.2 | 36.3 | 20 % | 10.5 | 49 / 86 |
+| 5 | 31.9 | 36.9 | 14 % | 11.6 | 48 / 85 |
+| 6 | 33.5 | 37.6 | 11 % | 12.0 | 47 / 86 |
+| 7 | 33.7 | 38.0 | 11 % | 12.0 | 47 / 86 |
+
+* The model beats every naive forecast at every horizon (DM p ≤ 0.002), but the skill falls
+  from 43 % to 11 %. Most of the drop happens from day 1 to day 2, when yesterday's price
+  for the same auction and the TSO load forecast are no longer available, and after day 4,
+  when weather forecasts lose skill.
+* From 5 days ahead the linear LEAR is as good as or better than the ensemble: LightGBM has
+  less to learn from when the inputs are weak.
+* Intervals widen with the horizon (90 % width 88 → 137 EUR/MWh) and stay close to nominal
+  coverage, again slightly below 90 % as for day-ahead.
+
+![MAE by horizon](reports/mae_by_horizon.png)
+
 ## Live forecast
 
 Every morning before gate closure a GitHub Actions job
 ([`daily_forecast.yml`](.github/workflows/daily_forecast.yml)) refreshes the last three
-weeks of every source, re-estimates the ensemble, forecasts tomorrow with 5–95 %
-quantiles and commits the result to [`live/`](live/):
+weeks of every source, re-estimates the models, forecasts the next 7 days with 5–95 %
+quantiles and commits the result to [`live/`](live/). A second run at 13:20 CET adds the
+published auction prices to the dashboard.
 
-* `live/forecasts.parquet`: every forecast with its issue time. Seeded with the test-year
-  backtest so that the quantiles have 182 days to calibrate on. Only forecasts issued
-  before 12:00 CET on D-1 are labelled `live`; anything made later (e.g. a manual re-run)
+* `live/forecasts.parquet`: every forecast with its horizon and issue time. Seeded with
+  the backtest of every horizon so that the quantiles have 182 days to calibrate on. Only
+  forecasts issued before 12:00 CET on the issue day are labelled `live`; anything made later (e.g. a manual re-run)
   is `backfill` and kept out of the live track record.
-* `live/dashboard.html`, published at **https://antevgre.github.io/Elprisprognos/**: tomorrow's forecast with intervals, the last 14 days against
-  outcomes, and the track record (MAE, naive MAE, interval coverage) for live forecasts
-  next to the backtest.
+* `live/dashboard.html`, published at **https://antevgre.github.io/Elprisprognos/**: tomorrow's forecast
+  with intervals, the next 7 days, the last 14 days against outcomes, and the track record (MAE, naive MAE, interval coverage) for live forecasts
+  next to the backtest, per horizon.
 
 ```bash
-python scripts/forecast_live.py                    # forecast tomorrow
-python scripts/forecast_live.py --day 2026-12-17 --no-update
+python scripts/forecast_live.py                    # forecast the next 7 days
+python scripts/forecast_live.py --issue-day 2026-12-16 --no-update
+python scripts/forecast_live.py --actuals-only     # after the auction: add published prices
 ```
 
 The job needs the repository secret `ENTSOE_API_KEY`. The live track record is the only
@@ -279,6 +312,7 @@ scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)
+scripts/run_horizons.py        back-test of the 1–7 day direct models
 scripts/build_dashboard.py     live/dashboard.html
 src/elprisprognos/live.py      live forecast store, gate-closure timing, scorecard
 .github/workflows/             daily schedule
