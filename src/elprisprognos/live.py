@@ -1,10 +1,11 @@
-"""Daily live forecast: tomorrow's SE3 prices, point + quantiles.
+"""Daily live forecast: SE3 prices for the next 7 days, point + quantiles.
 
-Run on D-1 before gate closure (12:00 CET):
-  1. refresh the last weeks of every data source (incremental, ~2 minutes);
-  2. fit the LEAR + LightGBM ensemble on data up to D-1 and forecast D;
+Run every morning before gate closure (12:00 CET):
+  1. refresh the last weeks of every data source (incremental, a few minutes);
+  2. for each horizon h = 1..7, fit the direct LEAR + LightGBM ensemble on data
+     known today and forecast today + h (h = 1 is tomorrow's auction);
   3. add quantiles with the method chosen in stage 3 (errors on asinh scale,
-     calibrated on the ensemble's own errors over the last 182 days);
+     calibrated on that horizon's own errors over the last 182 days);
   4. append to ``live/forecasts.parquet`` together with the issue time, so that
      every forecast can later be checked against the auction it was meant for.
 
@@ -16,16 +17,17 @@ Run on D-1 before gate closure (12:00 CET):
 from __future__ import annotations
 
 import os
+import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from .data import load_matrix, update_prices
-from .pipeline import NEIGHBOURS, build_models
+from .pipeline import MAX_HORIZON, NEIGHBOURS, build_horizon_models
 from .probabilistic import QUANTILES, _day_quantiles
 
-MEMBERS = ("lear_full_umm_wx", "gbm_full_umm_wx")
+MEMBERS = ("lear_full_umm_wx", "gbm_full_umm_wx")     # day-ahead members in the stage-3 backtest
 WINDOW = 182
 QCOLS = [f"q{t:.2f}" for t in QUANTILES]
 TZ = "Europe/Stockholm"
@@ -37,94 +39,145 @@ def gate_closure(day: pd.Timestamp) -> pd.Timestamp:
         .tz_localize("Europe/Brussels").tz_convert("UTC")
 
 
+def _try(label: str, fn, *args, **kwargs) -> None:
+    """Run one cache refresh; on failure warn and keep the cached data.
+
+    A single flaky API (ENTSO-E 504s, an Open-Meteo hiccup) should give a
+    forecast on slightly older inputs rather than no forecast at all. Missing
+    SE3 prices are still caught later, because the models need them."""
+    try:
+        fn(*args, **kwargs)
+    except Exception as err:
+        warnings.warn(f"{label} refresh failed, using cached data: {err}")
+
+
 def update_all(data_dir: Path, today: pd.Timestamp, days_back: int = 21) -> None:
     """Incremental refresh of every cache the models read."""
     from .weather import update_weather
     start = (today - pd.Timedelta(days=days_back)).strftime("%Y-%m-%d")
-    end = (today + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
     for area in ["SE3", *NEIGHBOURS]:
-        update_prices(area, start, data_dir)
-    update_weather(start, end, data_dir)
+        _try(f"prices {area}", update_prices, area, start, data_dir)
+    end = (today + pd.Timedelta(days=MAX_HORIZON + 2)).strftime("%Y-%m-%d")
+    for lead in range(2, MAX_HORIZON + 1):
+        _try(f"weather lead {lead}", update_weather, start, end, data_dir, lead=lead)
     if os.environ.get("ENTSOE_API_KEY"):
         from .entsoe_data import update_entsoe
         from .outages import update_nuclear_umm
-        update_entsoe(start, end, data_dir)
-        update_nuclear_umm((today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
-                           (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)
+        _try("ENTSO-E", update_entsoe, start, end, data_dir)
+        _try("nuclear UMM", update_nuclear_umm,
+             (today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
+             (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)
 
 
 def _load(path: Path) -> pd.DataFrame:
     if path.exists():
-        return pd.read_parquet(path)
-    return pd.DataFrame(columns=["delivery_day", "hour", "point", *QCOLS, "issued_at", "source"])
+        df = pd.read_parquet(path)
+        if "horizon" not in df:          # stores written before multi-day forecasts
+            df.insert(2, "horizon", 1)
+        return df
+    return pd.DataFrame(columns=["delivery_day", "hour", "horizon", "point", *QCOLS,
+                                 "issued_at", "source"])
 
 
-def forecast(day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bool = True,
-             now: pd.Timestamp | None = None) -> pd.DataFrame:
-    """Forecast delivery day ``day`` and append it to ``live_dir/forecasts.parquet``."""
-    now = now or pd.Timestamp.now(tz="UTC")
-    day = pd.Timestamp(day).normalize()
+def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bool = True,
+             now: pd.Timestamp | None = None, horizons=range(1, MAX_HORIZON + 1)) -> pd.DataFrame:
+    """Forecasts issued on ``issue_day`` for the next ``horizons`` days, appended to
+    ``live_dir/forecasts.parquet`` (one direct model per horizon)."""
+    issue_day = pd.Timestamp(issue_day).normalize()
     if update:
-        update_all(data_dir, now.tz_convert(TZ).tz_localize(None).normalize())
-    m, models = build_models("SE3", data_dir)
-    members = [mod for mod in models if mod.name in MEMBERS]
-    if len(members) != len(MEMBERS):
-        raise RuntimeError("ensemble members missing: is ENTSOE_API_KEY set?")
-    history = m.loc[: day - pd.Timedelta(days=1)]
-    if history.index.max() != day - pd.Timedelta(days=1):
-        raise RuntimeError(f"prices for {day - pd.Timedelta(days=1):%Y-%m-%d} not available yet")
-    point = np.mean([mod.predict(history, day) for mod in members], axis=0)
-
+        update_all(data_dir, issue_day)
     path = live_dir / "forecasts.parquet"
-    past = _load(path)
-    past = past[past.delivery_day != day]
-    # calibration: the ensemble's own forecasts for the WINDOW days before D, all
-    # of whose actual prices are known by now (prices for D-1 were published on D-2)
-    cal_days = pd.date_range(day - pd.Timedelta(days=WINDOW), day - pd.Timedelta(days=1))
-    cal = past[past.delivery_day.isin(cal_days)].pivot(index="delivery_day", columns="hour",
-                                                       values="point").reindex(cal_days)
-    actual = m.reindex(cal_days)
-    if cal.isna().all(axis=1).sum() > 30:
-        raise RuntimeError("fewer than 152 of the last 182 days have a stored forecast")
-    q = _day_quantiles("empirical_asinh", actual.to_numpy(), cal.to_numpy()[..., None],
-                       point[:, None], QUANTILES)
+    store = _load(path)
+    new = []
+    for h in horizons:
+        day = issue_day + pd.Timedelta(days=h)
+        m, models = build_horizon_models(h, "SE3", data_dir)
+        members = [mod for mod in models if mod.name in (f"lear_h{h}", f"gbm_h{h}")]
+        history = m.loc[:issue_day]
+        if history.index.max() != issue_day:
+            raise RuntimeError(f"prices for {issue_day:%Y-%m-%d} not available yet")
+        point = np.mean([mod.predict(history, day) for mod in members], axis=0)
 
-    gc = gate_closure(day)
-    row = pd.DataFrame(q, columns=QCOLS)
-    row.insert(0, "point", point)
-    row.insert(0, "hour", np.arange(24))
-    row.insert(0, "delivery_day", day)
-    row["issued_at"] = now
-    row["source"] = "live" if now < gc else "backfill"
-    out = pd.concat([past, row], ignore_index=True).sort_values(["delivery_day", "hour"])
+        # calibration: this horizon's own forecasts for the WINDOW delivery days
+        # up to the issue day, all of whose prices are known now
+        cal_days = pd.date_range(issue_day - pd.Timedelta(days=WINDOW - 1), issue_day)
+        mine = store[store.horizon == h]
+        cal = mine[mine.delivery_day.isin(cal_days)].pivot(index="delivery_day", columns="hour",
+                                                          values="point").reindex(cal_days)
+        if cal.isna().all(axis=1).sum() > 30:
+            raise RuntimeError(f"h={h}: fewer than {WINDOW - 30} calibration days stored")
+        q = _day_quantiles("empirical_asinh", m.reindex(cal_days).to_numpy(),
+                           cal.to_numpy()[..., None], point[:, None], QUANTILES)
+        row = pd.DataFrame(q, columns=QCOLS)
+        row.insert(0, "point", point)
+        row.insert(0, "horizon", h)
+        row.insert(0, "hour", np.arange(24))
+        row.insert(0, "delivery_day", day)
+        new.append(row)
+    new = pd.concat(new, ignore_index=True)
+    # issue time = when the forecasts are finished, not when the run started, so a
+    # slow run that ends after gate closure can never be labelled live
+    done = pd.Timestamp.now(tz="UTC") if now is None else now
+    new["issued_at"] = done
+    new["source"] = "live" if done < gate_closure(issue_day + pd.Timedelta(days=1)) else "backfill"
+    out = merge_into_store(store, new)
     live_dir.mkdir(parents=True, exist_ok=True)
     out.to_parquet(path, index=False)
-    return row
+    return new
+
+
+def merge_into_store(store: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """Replace stored rows that have the same (delivery day, horizon) as ``new``.
+
+    Exception: a live forecast is never overwritten by a backfill one, so a late
+    run (e.g. a delayed cron after gate closure) cannot erase the record of what
+    was actually forecast in time."""
+    live = set(zip(store.delivery_day[store.source == "live"], store.horizon[store.source == "live"]))
+    new = new[[s == "live" or k not in live
+               for s, k in zip(new.source, zip(new.delivery_day, new.horizon))]]
+    keys = set(zip(new.delivery_day, new.horizon))
+    keep = [k not in keys for k in zip(store.delivery_day, store.horizon)]
+    return (pd.concat([store[keep], new], ignore_index=True)
+            .sort_values(["horizon", "delivery_day", "hour"]))
 
 
 def scorecard(fc: pd.DataFrame, m: pd.DataFrame) -> pd.DataFrame:
-    """Join actual prices and the weekday-naive benchmark to stored forecasts."""
+    """Join actual prices and a naive benchmark to stored forecasts.
+
+    Naive for h = 1: the weekday rule (D-7 on Mon/Sat/Sun, else D-1). For h > 1:
+    the hour-wise mean of the 7 days up to the issue day, the best of the naive
+    forecasts at those horizons in the backtest."""
     d = fc.copy()
+    if "horizon" not in d:
+        d["horizon"] = 1
     d["actual"] = [m.at[dd, h] if dd in m.index else np.nan for dd, h in zip(d.delivery_day, d.hour)]
-    lag = d.delivery_day.dt.dayofweek.map(lambda w: 7 if w in (0, 5, 6) else 1)
-    ref = d.delivery_day - pd.to_timedelta(lag, unit="D")
-    d["naive"] = [m.at[r, h] if r in m.index else np.nan for r, h in zip(ref, d.hour)]
+    wk = d.delivery_day.dt.dayofweek.map(lambda w: 7 if w in (0, 5, 6) else 1)
+    ref = d.delivery_day - pd.to_timedelta(wk, unit="D")
+    weekday = np.array([m.at[r, h] if r in m.index else np.nan for r, h in zip(ref, d.hour)])
+    mean7 = m.rolling(7, min_periods=7).mean()
+    issue = d.delivery_day - pd.to_timedelta(d.horizon, unit="D")
+    last7 = np.array([mean7.at[i, h] if i in mean7.index else np.nan for i, h in zip(issue, d.hour)])
+    d["naive"] = np.where(d.horizon == 1, weekday, last7)
     return d
 
 
 def seed_from_backtest(reports: Path, live_dir: Path) -> None:
-    """Initialise the store with the test-year backtest (plus its burn-in)."""
-    burn = pd.read_parquet(reports / "forecasts_burnin_test.parquet")
-    burn["point"] = burn[list(MEMBERS)].mean(axis=1)
-    test = pd.read_parquet(reports / "forecasts_test.parquet")
-    test["point"] = test["ens_full_umm_wx"]
-    q = pd.read_parquet(reports / "quantiles_test_ens_empirical_asinh.parquet")
-    pts = pd.concat([burn[["delivery_day", "hour", "point"]], test[["delivery_day", "hour", "point"]]])
-    df = pts.merge(q.drop(columns="actual"), on=["delivery_day", "hour"], how="left")
+    """Initialise the store with the back-tested forecasts of every horizon
+    (``scripts/run_horizons.py``), so the quantiles have 182 days to calibrate on."""
+    parts = []
+    for h in range(1, MAX_HORIZON + 1):
+        fc = pd.read_parquet(reports / f"forecasts_h{h}.parquet")
+        fc["point"] = (fc[f"lear_h{h}"] + fc[f"gbm_h{h}"]) / 2
+        q = pd.read_parquet(reports / f"quantiles_h{h}.parquet").drop(columns="actual")
+        df = fc[["delivery_day", "hour", "point"]].merge(q, on=["delivery_day", "hour"], how="left")
+        df.insert(2, "horizon", h)
+        parts.append(df)
+    df = pd.concat(parts, ignore_index=True)
     df["issued_at"] = pd.Series(pd.NaT, index=df.index, dtype="datetime64[ns, UTC]")
     df["source"] = "backtest"
     live_dir.mkdir(parents=True, exist_ok=True)
-    df.sort_values(["delivery_day", "hour"]).to_parquet(live_dir / "forecasts.parquet", index=False)
+    df.sort_values(["horizon", "delivery_day", "hour"]).to_parquet(live_dir / "forecasts.parquet",
+                                                                   index=False)
 
 
 __all__ = ["forecast", "scorecard", "seed_from_backtest", "gate_closure", "update_all", "load_matrix"]

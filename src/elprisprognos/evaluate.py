@@ -10,9 +10,13 @@ from scipy import stats
 from .models import Model
 
 
-def forecast_day(models: list[Model], matrix: pd.DataFrame, day: pd.Timestamp) -> pd.DataFrame:
-    """Forecast one delivery day. The models only receive days strictly before it."""
-    history = matrix.loc[: day - pd.Timedelta(days=1)]
+def forecast_day(models: list[Model], matrix: pd.DataFrame, day: pd.Timestamp,
+                 horizon: int = 1) -> pd.DataFrame:
+    """Forecast one delivery day, issued ``horizon`` days ahead.
+
+    The models only receive prices up to D-horizon (for the day-ahead case,
+    horizon = 1: everything strictly before D)."""
+    history = matrix.loc[: day - pd.Timedelta(days=horizon)]
     rec = {"delivery_day": np.repeat(day, 24), "hour": np.arange(24),
            "actual": matrix.loc[day].to_numpy()}
     for m in models:
@@ -21,7 +25,7 @@ def forecast_day(models: list[Model], matrix: pd.DataFrame, day: pd.Timestamp) -
 
 
 def backtest(models: list[Model], matrix: pd.DataFrame, start: str, end: str,
-             n_jobs: int = -1) -> pd.DataFrame:
+             n_jobs: int = -1, horizon: int = 1) -> pd.DataFrame:
     """Walk-forward backtest: forecast each delivery day in [start, end].
 
     Days are independent (each model is re-estimated from scratch on its own
@@ -29,7 +33,7 @@ def backtest(models: list[Model], matrix: pd.DataFrame, start: str, end: str,
     Returns a long frame: delivery_day, hour, actual, <one column per model>.
     """
     days = matrix.loc[start:end].index
-    rows = Parallel(n_jobs=n_jobs)(delayed(forecast_day)(models, matrix, d) for d in days)
+    rows = Parallel(n_jobs=n_jobs)(delayed(forecast_day)(models, matrix, d, horizon) for d in days)
     return pd.concat(rows, ignore_index=True)
 
 

@@ -45,21 +45,21 @@ FEATURES = {
 }
 
 
-def _download(start: str, end: str, chunk_days: int = 90) -> pd.DataFrame:
+def _download(start: str, end: str, chunk_days: int = 90, lead: int = LEAD) -> pd.DataFrame:
     """Download in chunks; long multi-location responses tend to get cut off."""
     edges = list(pd.date_range(start, end, freq=f"{chunk_days}D")) + [pd.Timestamp(end) + pd.Timedelta(days=1)]
-    parts = [_download_chunk(a.strftime("%Y-%m-%d"), (b - pd.Timedelta(days=1)).strftime("%Y-%m-%d"))
+    parts = [_download_chunk(a.strftime("%Y-%m-%d"), (b - pd.Timedelta(days=1)).strftime("%Y-%m-%d"), lead)
              for a, b in zip(edges[:-1], edges[1:])]
     return pd.concat(parts).sort_index()
 
 
-def _download_chunk(start: str, end: str) -> pd.DataFrame:
+def _download_chunk(start: str, end: str, lead: int = LEAD) -> pd.DataFrame:
     names = list(POINTS)
     variables = sorted({v for v, _ in FEATURES.values()})
     params = {
         "latitude": ",".join(str(POINTS[n][0]) for n in names),
         "longitude": ",".join(str(POINTS[n][1]) for n in names),
-        "hourly": ",".join(f"{v}_previous_day{LEAD}" for v in variables),
+        "hourly": ",".join(f"{v}_previous_day{lead}" for v in variables),
         "start_date": start,
         "end_date": end,
         "timezone": "GMT",
@@ -83,16 +83,17 @@ def _download_chunk(start: str, end: str) -> pd.DataFrame:
         h = loc["hourly"]
         idx = pd.to_datetime(h["time"]).tz_localize("UTC")
         for v in variables:
-            cols[(name, v)] = pd.Series(h[f"{v}_previous_day{LEAD}"], index=idx, dtype=float)
+            cols[(name, v)] = pd.Series(h[f"{v}_previous_day{lead}"], index=idx, dtype=float)
     return pd.DataFrame(cols)
 
 
 def load_weather(start: str, end: str, cache_dir: Path | str = "data",
-                 refresh: bool = False) -> dict[str, pd.DataFrame]:
-    """Return {feature name: (delivery day x hour) matrix} of lead-2 forecasts."""
-    path = Path(cache_dir) / f"weather_lead{LEAD}.parquet"
+                 refresh: bool = False, lead: int = LEAD) -> dict[str, pd.DataFrame]:
+    """Return {feature name: (delivery day x hour) matrix} of forecasts issued
+    ``lead`` days before the valid time (2 for day-ahead; up to 7 for week-ahead)."""
+    path = Path(cache_dir) / f"weather_lead{lead}.parquet"
     if refresh or not path.exists():
-        raw = _download(start, end)
+        raw = _download(start, end, lead=lead)
         raw.columns = [f"{a}|{b}" for a, b in raw.columns]
         raw.to_parquet(path)
     raw = pd.read_parquet(path)
@@ -103,12 +104,12 @@ def load_weather(start: str, end: str, cache_dir: Path | str = "data",
     return out
 
 
-def update_weather(start: str, end: str, cache_dir: Path | str = "data") -> None:
-    """Fetch [start, end] (lead-2 forecasts, end may be tomorrow) and merge into the cache."""
-    path = Path(cache_dir) / f"weather_lead{LEAD}.parquet"
+def update_weather(start: str, end: str, cache_dir: Path | str = "data", lead: int = LEAD) -> None:
+    """Fetch [start, end] (end may be in the future) and merge into the cache."""
+    path = Path(cache_dir) / f"weather_lead{lead}.parquet"
     if not path.exists():   # first run: load_weather downloads the full history
         return
-    new = _download(start, end)
+    new = _download(start, end, lead=lead)
     new.columns = [f"{a}|{b}" for a, b in new.columns]
     old = pd.read_parquet(path)
     new = new.dropna(how="all")
