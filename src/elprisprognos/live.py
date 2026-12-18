@@ -17,6 +17,7 @@ Run every morning before gate closure (12:00 CET):
 from __future__ import annotations
 
 import os
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -38,21 +39,34 @@ def gate_closure(day: pd.Timestamp) -> pd.Timestamp:
         .tz_localize("Europe/Brussels").tz_convert("UTC")
 
 
+def _try(label: str, fn, *args, **kwargs) -> None:
+    """Run one cache refresh; on failure warn and keep the cached data.
+
+    A single flaky API (ENTSO-E 504s, an Open-Meteo hiccup) should give a
+    forecast on slightly older inputs rather than no forecast at all. Missing
+    SE3 prices are still caught later, because the models need them."""
+    try:
+        fn(*args, **kwargs)
+    except Exception as err:
+        warnings.warn(f"{label} refresh failed, using cached data: {err}")
+
+
 def update_all(data_dir: Path, today: pd.Timestamp, days_back: int = 21) -> None:
     """Incremental refresh of every cache the models read."""
     from .weather import update_weather
     start = (today - pd.Timedelta(days=days_back)).strftime("%Y-%m-%d")
     for area in ["SE3", *NEIGHBOURS]:
-        update_prices(area, start, data_dir)
+        _try(f"prices {area}", update_prices, area, start, data_dir)
     end = (today + pd.Timedelta(days=MAX_HORIZON + 2)).strftime("%Y-%m-%d")
     for lead in range(2, MAX_HORIZON + 1):
-        update_weather(start, end, data_dir, lead=lead)
+        _try(f"weather lead {lead}", update_weather, start, end, data_dir, lead=lead)
     if os.environ.get("ENTSOE_API_KEY"):
         from .entsoe_data import update_entsoe
         from .outages import update_nuclear_umm
-        update_entsoe(start, end, data_dir)
-        update_nuclear_umm((today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
-                           (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)
+        _try("ENTSO-E", update_entsoe, start, end, data_dir)
+        _try("nuclear UMM", update_nuclear_umm,
+             (today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
+             (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)
 
 
 def _load(path: Path) -> pd.DataFrame:

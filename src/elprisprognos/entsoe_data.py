@@ -22,6 +22,8 @@ through our own lead >= 48 h weather forecasts instead.
 from __future__ import annotations
 
 import os
+import time
+import warnings
 from pathlib import Path
 
 import pandas as pd
@@ -48,6 +50,20 @@ def _cached(path: Path, refresh: bool, fetch) -> pd.Series:
         s = s.squeeze() if isinstance(s, pd.DataFrame) else s
         s.rename("value").to_frame().to_parquet(path)
     return pd.read_parquet(path)["value"]
+
+
+def _with_retry(fetch, tries: int = 3, wait: float = 30.0):
+    """Call ``fetch`` and retry on transient HTTP/network errors (ENTSO-E answers
+    504 Gateway Time-out now and then, especially in the afternoon)."""
+    import requests
+    for attempt in range(tries):
+        try:
+            return fetch()
+        except (requests.exceptions.HTTPError, requests.exceptions.ConnectionError,
+                requests.exceptions.Timeout):
+            if attempt == tries - 1:
+                raise
+            time.sleep(wait * (attempt + 1))
 
 
 def _queries(client, s: pd.Timestamp, e: pd.Timestamp) -> dict:
@@ -82,8 +98,11 @@ def update_entsoe(start: str, end: str, cache_dir: Path | str = "data") -> None:
         if not path.exists():   # first run: load_entsoe downloads the full history
             continue
         try:
-            new = fetch()
+            new = _with_retry(fetch)
         except NoMatchingDataError:
+            continue
+        except Exception as err:  # keep the cached series; the forecast still runs
+            warnings.warn(f"ENTSO-E refresh of {stem} failed, using cached data: {err}")
             continue
         new = (new.squeeze() if isinstance(new, pd.DataFrame) else new).rename("value")
         old = pd.read_parquet(path)["value"] if path.exists() else new.iloc[:0]
