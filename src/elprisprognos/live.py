@@ -17,6 +17,7 @@ Run every morning before gate closure (12:00 CET):
 from __future__ import annotations
 
 import os
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -38,21 +39,34 @@ def gate_closure(day: pd.Timestamp) -> pd.Timestamp:
         .tz_localize("Europe/Brussels").tz_convert("UTC")
 
 
+def _try(label: str, fn, *args, **kwargs) -> None:
+    """Run one cache refresh; on failure warn and keep the cached data.
+
+    A single flaky API (ENTSO-E 504s, an Open-Meteo hiccup) should give a
+    forecast on slightly older inputs rather than no forecast at all. Missing
+    SE3 prices are still caught later, because the models need them."""
+    try:
+        fn(*args, **kwargs)
+    except Exception as err:
+        warnings.warn(f"{label} refresh failed, using cached data: {err}")
+
+
 def update_all(data_dir: Path, today: pd.Timestamp, days_back: int = 21) -> None:
     """Incremental refresh of every cache the models read."""
     from .weather import update_weather
     start = (today - pd.Timedelta(days=days_back)).strftime("%Y-%m-%d")
     for area in ["SE3", *NEIGHBOURS]:
-        update_prices(area, start, data_dir)
+        _try(f"prices {area}", update_prices, area, start, data_dir)
     end = (today + pd.Timedelta(days=MAX_HORIZON + 2)).strftime("%Y-%m-%d")
     for lead in range(2, MAX_HORIZON + 1):
-        update_weather(start, end, data_dir, lead=lead)
+        _try(f"weather lead {lead}", update_weather, start, end, data_dir, lead=lead)
     if os.environ.get("ENTSOE_API_KEY"):
         from .entsoe_data import update_entsoe
         from .outages import update_nuclear_umm
-        update_entsoe(start, end, data_dir)
-        update_nuclear_umm((today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
-                           (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)
+        _try("ENTSO-E", update_entsoe, start, end, data_dir)
+        _try("nuclear UMM", update_nuclear_umm,
+             (today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
+             (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)
 
 
 def _load(path: Path) -> pd.DataFrame:
@@ -69,13 +83,11 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
              now: pd.Timestamp | None = None, horizons=range(1, MAX_HORIZON + 1)) -> pd.DataFrame:
     """Forecasts issued on ``issue_day`` for the next ``horizons`` days, appended to
     ``live_dir/forecasts.parquet`` (one direct model per horizon)."""
-    now = now or pd.Timestamp.now(tz="UTC")
     issue_day = pd.Timestamp(issue_day).normalize()
     if update:
-        update_all(data_dir, now.tz_convert(TZ).tz_localize(None).normalize())
+        update_all(data_dir, issue_day)
     path = live_dir / "forecasts.parquet"
     store = _load(path)
-    source = "live" if now < gate_closure(issue_day + pd.Timedelta(days=1)) else "backfill"
     new = []
     for h in horizons:
         day = issue_day + pd.Timedelta(days=h)
@@ -101,17 +113,32 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
         row.insert(0, "horizon", h)
         row.insert(0, "hour", np.arange(24))
         row.insert(0, "delivery_day", day)
-        row["issued_at"] = now
-        row["source"] = source
         new.append(row)
     new = pd.concat(new, ignore_index=True)
-    keys = set(zip(new.delivery_day, new.horizon))
-    keep = [k not in keys for k in zip(store.delivery_day, store.horizon)]
-    out = (pd.concat([store[keep], new], ignore_index=True)
-           .sort_values(["horizon", "delivery_day", "hour"]))
+    # issue time = when the forecasts are finished, not when the run started, so a
+    # slow run that ends after gate closure can never be labelled live
+    done = pd.Timestamp.now(tz="UTC") if now is None else now
+    new["issued_at"] = done
+    new["source"] = "live" if done < gate_closure(issue_day + pd.Timedelta(days=1)) else "backfill"
+    out = merge_into_store(store, new)
     live_dir.mkdir(parents=True, exist_ok=True)
     out.to_parquet(path, index=False)
     return new
+
+
+def merge_into_store(store: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """Replace stored rows that have the same (delivery day, horizon) as ``new``.
+
+    Exception: a live forecast is never overwritten by a backfill one, so a late
+    run (e.g. a delayed cron after gate closure) cannot erase the record of what
+    was actually forecast in time."""
+    live = set(zip(store.delivery_day[store.source == "live"], store.horizon[store.source == "live"]))
+    new = new[[s == "live" or k not in live
+               for s, k in zip(new.source, zip(new.delivery_day, new.horizon))]]
+    keys = set(zip(new.delivery_day, new.horizon))
+    keep = [k not in keys for k in zip(store.delivery_day, store.horizon)]
+    return (pd.concat([store[keep], new], ignore_index=True)
+            .sort_values(["horizon", "delivery_day", "hour"]))
 
 
 def scorecard(fc: pd.DataFrame, m: pd.DataFrame) -> pd.DataFrame:
