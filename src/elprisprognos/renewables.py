@@ -290,17 +290,21 @@ def _actual(data_dir: Path, kind: str, area: str, tech: str) -> pd.Series:
 
 
 def build_res_features(days: pd.DatetimeIndex, data_dir: Path | str = "data",
-                       oracle: bool = False) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+                       oracle: bool = False, weather: pd.DataFrame | None = None
+                       ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """Hourly (day x hour) features for delivery days ``days``.
 
     Returns ({name: matrix}, hourly MW frame used for diagnostics). Features:
       * ``res_load_DE``     DE-LU load forecast minus wind and solar forecast
       * ``vre_nordic_south`` wind + solar forecast summed over SE3, SE4, DK1, DK2
+    ``weather`` replaces the default lead-2 point frame (same column names),
+    e.g. the 00 UTC run of D-1 from ``weather_runs.py``.
     With ``oracle=True`` the TSO forecasts (A69, published *after* gate closure)
     replace ours: an upper bound on the value of better wind information, never
     a real forecast."""
     data_dir = Path(data_dir)
-    weather = load_res_weather(str(days.max().date()), data_dir)
+    if weather is None:  # default: lead-2 runs from the Previous Runs API
+        weather = load_res_weather(str(days.max().date()), data_dir)
     gen = {}
     for area in AREAS:
         for tech in TECHS:

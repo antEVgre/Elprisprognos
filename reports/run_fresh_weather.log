@@ -1,0 +1,83 @@
+
+Generation forecasts from ECMWF fresh, test year (MW):
+              hours  mean_MW  MAE_ours  MAE_tso  corr_ours  corr_tso
+series                                                             
+wind_DE_LU    8737  16217.7    2884.9   1462.3        0.9       1.0
+solar_DE_LU   8737   9720.5    1305.8    672.5        1.0       1.0
+wind_DK_1     7760   1895.2     406.2    535.6        0.9       1.0
+solar_DK_1    7642    467.2     146.5     94.6        0.9       1.0
+wind_DK_2     7760    537.8     141.5    122.3        0.9       0.9
+solar_DK_2    7021    217.3      52.5     46.6        0.9       1.0
+wind_SE_3     8665   1302.3     275.7     61.3        0.9       1.0
+solar_SE_3    8665    212.2      42.0      6.0        1.0       1.0
+wind_SE_4     8665    621.0     147.8     27.6        0.9       1.0
+solar_SE_4    8665     99.9      23.5      5.3        1.0       1.0
+
+Generation forecasts from ECMWF old, test year (MW):
+              hours  mean_MW  MAE_ours  MAE_tso  corr_ours  corr_tso
+series                                                             
+wind_DE_LU    8737  16217.7    3419.0   1462.3        0.9       1.0
+solar_DE_LU   8737   9720.5    1409.6    672.5        1.0       1.0
+wind_DK_1     7760   1895.2     479.6    535.6        0.9       1.0
+solar_DK_1    7642    467.2     155.1     94.6        0.9       1.0
+wind_DK_2     7760    537.8     166.8    122.3        0.9       0.9
+solar_DK_2    7021    217.3      59.6     46.6        0.9       1.0
+wind_SE_3     8665   1302.3     315.7     61.3        0.9       1.0
+solar_SE_3    8665    212.2      44.0      6.0        1.0       1.0
+wind_SE_4     8665    621.0     173.4     27.6        0.9       1.0
+solar_SE_4    8665     99.9      25.0      5.3        1.0       1.0
+
+== test ('2025-12-15', '2026-12-14') (1415s) ==
+                                      MAE    RMSE   rMAE   bias
+model                                                         
+ens_full_umm_wx_res_ecmwf_fresh   17.149  24.957  0.507 -5.659
+ens_full_umm_wx_res               17.436  25.275  0.515 -5.758
+ens_full_umm_wx_res_ecmwf_old     17.789  25.817  0.526 -5.423
+ens_full_umm_wx                   18.283  26.653  0.540 -4.496
+gbm_full_umm_wx_res_ecmwf_fresh   18.397  27.368  0.544 -6.521
+lear_full_umm_wx_res_ecmwf_fresh  18.479  26.389  0.546 -4.797
+lear_full_umm_wx_res              18.537  26.284  0.548 -4.507
+lear_full_umm_wx_res_ecmwf_old    18.902  26.848  0.559 -4.287
+gbm_full_umm_wx_res               18.980  28.153  0.561 -7.009
+gbm_full_umm_wx_res_ecmwf_old     19.027  28.436  0.562 -6.559
+lear_full_umm_wx                  19.206  27.521  0.568 -3.721
+gbm_full_umm_wx                   20.331  29.966  0.601 -5.270
+naive_d-1                         32.277  45.581  0.954 -0.546
+naive_weekday                     33.840  47.715  1.000 -0.777
+lear_full_umm_wx_res_ecmwf_fresh         18.48 vs lear_full_umm_wx_res           18.54  DM -0.38  p 0.705
+lear_full_umm_wx_res_ecmwf_old           18.90 vs lear_full_umm_wx_res           18.54  DM +1.84  p 0.066
+lear_full_umm_wx_res_ecmwf_fresh         18.48 vs lear_full_umm_wx_res_ecmwf_old 18.90  DM -2.52  p 0.012
+gbm_full_umm_wx_res_ecmwf_fresh          18.40 vs gbm_full_umm_wx_res            18.98  DM -2.72  p 0.007
+gbm_full_umm_wx_res_ecmwf_old            19.03 vs gbm_full_umm_wx_res            18.98  DM +0.25  p 0.802
+gbm_full_umm_wx_res_ecmwf_fresh          18.40 vs gbm_full_umm_wx_res_ecmwf_old  19.03  DM -3.19  p 0.001
+ens_full_umm_wx_res_ecmwf_fresh          17.15 vs ens_full_umm_wx_res            17.44  DM -1.85  p 0.064
+ens_full_umm_wx_res_ecmwf_old            17.79 vs ens_full_umm_wx_res            17.44  DM +2.24  p 0.025
+ens_full_umm_wx_res_ecmwf_fresh          17.15 vs ens_full_umm_wx_res_ecmwf_old  17.79  DM -3.92  p 0.000
+
+MAE by hour:
+       ens_full_umm_wx_res  ens_full_umm_wx_res_ecmwf_old  ens_full_umm_wx_res_ecmwf_fresh
+hour                                                                                     
+0                   10.38                          10.37                            10.02
+1                   10.83                          10.77                            10.36
+2                   11.10                          10.93                            10.61
+3                   11.29                          11.13                            10.69
+4                   11.77                          11.77                            11.27
+5                   13.26                          13.25                            12.70
+6                   16.65                          16.85                            16.06
+7                   20.18                          20.80                            19.96
+8                   20.66                          21.36                            20.61
+9                   19.07                          19.28                            18.73
+10                  18.22                          18.26                            18.04
+11                  17.38                          17.22                            17.17
+12                  17.21                          16.96                            17.04
+13                  16.94                          16.72                            16.68
+14                  16.39                          16.70                            16.43
+15                  18.04                          18.20                            17.60
+16                  19.35                          19.85                            19.42
+17                  21.50                          22.47                            21.09
+18                  23.96                          24.91                            23.80
+19                  23.33                          24.89                            23.10
+20                  22.73                          23.80                            22.77
+21                  21.11                          22.06                            20.97
+22                  19.37                          20.13                            19.09
+23                  17.77                          18.24                            17.37

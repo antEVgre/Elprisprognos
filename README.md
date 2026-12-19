@@ -45,7 +45,7 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 ¹ The archive of past weather-forecast runs starts in March 2024, too late to train on
 before the validation year. The weather specification was fixed before the test run
-(no tuning), but the test year has now been used for eight rounds of model comparisons; the daily
+(no tuning), but the test year has now been used for nine rounds of model comparisons; the daily
 live run (stage 4) will provide genuinely fresh out-of-sample data.
 
 * **Nuclear outages (UMMs) give no measurable gain.** Replacing realised nuclear output
@@ -205,6 +205,38 @@ the run ([`scripts/run_res_experiment.py`](scripts/run_res_experiment.py)). Test
 * ² The Swedish "forecasts" on ENTSO-E are suspiciously close to realised output (solar MAE 6 MW,
   correlation 1.00), probably overwritten after the fact. One more reason not to use them.
 * The test year has now been used for eight comparisons; the live track record is the real check.
+
+### Fresher weather run: real, but not significant on its own (not live)
+
+Our weather inputs are at least 48 h old because the Previous Runs API only offers whole-day
+lags, and the 24 h lag leaks (for 22:00 on D it is the run from 22:00 on D-1, after gate
+closure). The freshest run a forecaster really has at gate closure is the **00 UTC run of D-1**:
+Open-Meteo reports ECMWF's 00 UTC run complete at about 06:30 UTC (06:32 on 2026-12-19), and the
+06 UTC run only around 12:30 UTC. [`weather_runs.py`](src/elprisprognos/weather_runs.py) fetches
+exactly that run (ECMWF IFS 9 km, Open-Meteo Single Runs API, archived from March 2024) for all
+40 points, and from the same download the 00 UTC run of D-2 as a control: same model, one day
+staler. All weather inputs change at once (temperature, wind speeds and the wind/solar MW
+forecasts). Design and decision rule (live only if the ensemble beats production with
+DM p < 0.05) fixed before the run ([`scripts/run_fresh_weather_experiment.py`](scripts/run_fresh_weather_experiment.py)).
+
+| Test MAE, EUR/MWh | Production (best-match blend, ≥ 48 h) | ECMWF, run D-2 00 UTC | **ECMWF, run D-1 00 UTC** | Fresh vs production, DM p | Fresh vs D-2, DM p |
+|---|---|---|---|---|---|
+| Ensemble | 17.44 | 17.79 | **17.15** | 0.064 | < 0.001 |
+| LEAR | 18.54 | 18.90 | 18.48 | 0.71 | 0.012 |
+| LightGBM | 18.98 | 19.03 | 18.40 | 0.007 | 0.001 |
+
+* **Freshness is worth about 3.6 %:** with the model held fixed, one day fresher lowers the
+  ensemble MAE from 17.79 to 17.15 (p < 0.001), and our German wind forecast from 3,419 to 2,885 MW
+  MAE. The gain is largest in the evening peak (hours 17–21, up to 1.8 EUR/MWh at 19:00).
+* **But a single model is worse than Open-Meteo's blend:** at the same staleness, ECMWF alone is
+  2 % worse than the multi-model "best match" we use now (17.79 vs 17.44). The two effects partly
+  cancel, and the fresh run beats production by only 1.6 % (17.44 → 17.15, p = 0.064). That misses
+  the rule, so **production is unchanged**. Choosing now to go live anyway, after seeing the
+  number, would be exactly the test-set tuning the rule is there to prevent.
+* The clear next step is to get both: a fresh run *and* several models. Most other models are only
+  archived in the Single Runs API from April 2026, too short to backtest, so the fair test is
+  forward-looking: log the fresh runs of several models every morning from now on and compare
+  on live data.
 
 ### Gas price (TTF) as an input: no gain
 
@@ -376,6 +408,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
 | Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
 | ENTSO-E actual generation per type (A75), wind and solar forecasts (A69), load forecast (A65) | realised wind/solar in DE-LU, DK1, DK2, SE3, SE4 (to fit our weather → MW mapping), German load forecast; TSO forecasts only for comparison and the oracle | same key |
+| Open-Meteo Single Runs API (`single-runs-api.open-meteo.com`) | ECMWF IFS 00 UTC runs of D-1/D-2, fresh-weather experiment only | no |
 | Open-Meteo Previous Runs API, 35 more points | 100 m wind and solar radiation (≥ 48 h) for our own wind/solar forecasts | no |
 | Yahoo Finance `TTF=F` (`yfinance`) | TTF gas front-month closes, gas experiment only; cached locally, not redistributed | no |
 | Open-Meteo Previous Runs API | weather forecasts issued ≥ 48 h before delivery (no leakage) | no |
@@ -410,10 +443,12 @@ src/elprisprognos/outages.py   nuclear outage UMMs, point-in-time (revision hist
 src/elprisprognos/probabilistic.py  quantile forecasts (empirical, asinh, QRA) + pinball/coverage
 src/elprisprognos/gas.py       TTF gas price aligned to gate closure (Yahoo Finance)
 src/elprisprognos/renewables.py own wind/solar forecasts, German residual load (point-in-time)
+src/elprisprognos/weather_runs.py ECMWF 00 UTC runs of D-1 and D-2 (Single Runs API)
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
 scripts/run_res_experiment.py  wind/solar + German residual load: with vs without vs oracle
+scripts/run_fresh_weather_experiment.py  fresher weather run vs production
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)
