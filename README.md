@@ -312,9 +312,13 @@ published auction prices to the dashboard.
   the backtest of every horizon so that the quantiles have 182 days to calibrate on. Only
   forecasts issued before 12:00 CET on the issue day are labelled `live`; anything made later (e.g. a manual re-run)
   is `backfill` and kept out of the live track record.
-* `live/dashboard.html`, published at **https://antevgre.github.io/Elprisprognos/**: tomorrow's forecast
-  with intervals, the next 7 days, the last 14 days against outcomes, and the live scoreboard (MAE against three benchmarks, pinball loss, interval coverage) per
-  horizon next to the backtest.
+* `live/dashboard.html`, published at **https://antevgre.github.io/Elprisprognos/**. The top half is
+  written for any reader: tomorrow's forecast with its likely and wide range, the cheapest and most
+  expensive hours, the coming week as day cards with the typical miss per horizon, the test-year
+  accuracy against a rule of thumb, the last 14 days against outcomes and the live track record in one
+  sentence. Collapsible sections below hold the analyst detail: the live scoreboard (MAE against three
+  benchmarks, pinball loss, interval coverage) per horizon next to the backtest, the shadow test,
+  the method and a glossary.
 * From December 2026 the day-ahead model also uses our wind/solar forecasts and German residual
   load. Its quantiles still calibrate on the stored errors of the previous model until the
   182-day window has refilled (about June 2027), so the day-ahead bands are slightly
