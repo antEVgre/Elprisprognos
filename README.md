@@ -8,7 +8,8 @@ honest, leakage-free evaluation.
 (calendar, neighbouring-zone prices, weather forecasts), a LightGBM + LEAR ensemble and
 stage 2b (ENTSO-E fundamentals: load forecast, nuclear output, hydro reservoirs, more
 neighbouring zones), stage 2c (nuclear outages from REMIT UMMs, point-in-time) and
-stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) done. Stage 4, a
+stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) and stage 2d (own wind/solar
+forecasts and German residual load, see *Wind, solar and German residual load*) done. Stage 4, a
 daily live forecast with a dashboard, runs on GitHub Actions (see *Live forecast*).
 
 A step-by-step walkthrough of the code, the market mechanisms behind each choice and exercises (in Swedish) is in [`docs/walkthrough.md`](docs/walkthrough.md).
@@ -20,7 +21,9 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 | Model | Validation MAE<br>2024-12-15 – 2025-12-14 | Test MAE<br>2025-12-15 – 2026-12-14 | Test rMAE |
 |---|---|---|---|
-| **Ensemble, all inputs, nuclear as UMM outages known at gate closure** | n/a¹ | **18.3** | **0.54** |
+| **Ensemble, all inputs + own wind/solar forecasts and German residual load (live since 2026-12-19)** | n/a¹ | **17.4** | **0.52** |
+| *Oracle, not a valid forecast: same, with TSO wind/solar forecasts published after gate closure* | n/a | *16.9* | *0.50* |
+| Ensemble, all inputs, nuclear as UMM outages known at gate closure | n/a¹ | 18.3 | 0.54 |
 | Ensemble, all inputs, UMM outages *and* realised nuclear D-2 | n/a¹ | 18.4 | 0.54 |
 | Ensemble: mean of LEAR and LightGBM, all inputs incl. ENTSO-E (nuclear = realised D-2) | n/a¹ | 18.4 | 0.54 |
 | LEAR, all inputs incl. ENTSO-E | n/a¹ | 19.2 | 0.57 |
@@ -42,7 +45,7 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 ¹ The archive of past weather-forecast runs starts in March 2024, too late to train on
 before the validation year. The weather specification was fixed before the test run
-(no tuning), but the test year has now been used for six rounds of model comparisons; the daily
+(no tuning), but the test year has now been used for eight rounds of model comparisons; the daily
 live run (stage 4) will provide genuinely fresh out-of-sample data.
 
 * **Nuclear outages (UMMs) give no measurable gain.** Replacing realised nuclear output
@@ -139,6 +142,70 @@ knowledge into April. Right: available SE3 nuclear capacity as the model sees it
 against realised output.*
 ![Example](reports/example_test.png)
 
+### Wind, solar and German residual load: −4.6 %
+
+German **residual load** (load minus wind and solar) is the textbook driver of continental prices:
+it is the demand that thermal plants, imports and storage must cover, so it decides how far up the
+German merit order the price goes. SE3 couples to Germany through SE4 and DK in many hours, so it
+should matter here too. Day-ahead wind and solar forecasts for the zones around SE3 are the
+other half of the same story.
+
+**The obvious source leaks.** ENTSO-E publishes the TSOs' day-ahead wind and solar forecasts
+(article 14.1.d), but only by 18:00 on D-1, after the auction. Checked on 2026-12-19 at 10:30,
+11:07 and 11:31 CET: the German day-ahead *load* forecast for the next day was there, the wind
+and solar forecasts for DE-LU, DK1, DK2, SE3 and SE4 were not. So we build our own, as a trading
+desk would ([`renewables.py`](src/elprisprognos/renewables.py)):
+
+* **Weather:** Open-Meteo runs issued ≥ 48 h before each hour (as for the other weather inputs):
+  100 m wind at 23 points where the wind fleets are, onshore and offshore, and solar radiation at
+  12 points where the solar fleets are.
+* **Weather → MW:** realised generation (ENTSO-E A75) regressed on a generic turbine power curve
+  at each point (wind) or on radiation (solar), non-negative weights, refitted weekly on data up to
+  D-2 (365 days for wind, 90 for solar, which grows fast). `tests/test_renewables.py` checks that
+  output from D-1 on is never used. The one setting chosen by looking at data (radiation is a
+  preceding-hour mean and has to be moved back one hour, which halved the German solar error) was
+  chosen on April–December 2025, before the test year.
+* **Two new hourly inputs**, nothing else changed: `res_load_DE` = German TSO load forecast minus
+  our DE wind and solar forecast, and `vre_nordic_south` = our wind + solar summed over SE3, SE4,
+  DK1 and DK2. Day-ahead model only (the load forecast exists for D+1 only).
+
+Design and decision rule (go live only if the ensemble improves with DM p < 0.05) fixed before
+the run ([`scripts/run_res_experiment.py`](scripts/run_res_experiment.py)). Test year:
+
+| Model | Without | With own forecasts | DM p | Oracle (TSO forecasts, leaks) |
+|---|---|---|---|---|
+| **Ensemble (production)** | 18.28 | **17.44** | < 0.001 | 16.88 |
+| LEAR | 19.21 | 18.54 | 0.011 | 18.13 |
+| LightGBM | 20.33 | 18.98 | < 0.001 | 18.44 |
+
+| Generation forecast, test year, MAE in MW | Mean output | Ours (≥ 48 h, before gate closure) | TSO (after gate closure) |
+|---|---|---|---|
+| Wind DE-LU | 16,218 | 3,235 | 1,462 |
+| Solar DE-LU | 9,721 | 1,295 | 672 |
+| Wind DK1 | 1,895 | 462 | 536 |
+| Wind DK2 | 538 | 143 | 122 |
+| Wind SE3 | 1,302 | 301 | 61² |
+| Wind SE4 | 621 | 162 | 28² |
+
+* **The largest gain since weather was added:** ensemble 18.28 → 17.44 EUR/MWh (−4.6 %,
+  DM p < 0.001), rMAE 0.54 → 0.52. Both members improve; LightGBM most, as expected for
+  an input whose effect is non-linear (residual load matters most when it is high).
+* The gain is largest when German residual load is high (MAE 25.8 → 24.2 in the top quartile of
+  hours, mean price 132 EUR/MWh) but present in all quartiles (13.7 → 13.1 in the lowest).
+  The bias does not improve (−4.5 → −5.8 EUR/MWh): the new inputs sharpen the hour-to-hour shape,
+  not the level.
+* **Why it helps when our wind speeds already were in the model:** the old inputs were four wind
+  speeds at single points. The new ones are capacity-weighted MW over whole fleets including
+  offshore and solar, combined with the TSO's load forecast into the quantity the German merit
+  order actually responds to.
+* **The oracle** shows how much better wind information is worth: TSO forecasts would give
+  16.88. Our own forecasts capture 60 % of that gain. The rest is mostly forecast age (ours are
+  ≥ 48 h old, the TSO's a few hours) and a crude mapping. A fresher weather run (the 00 UTC run of
+  D-1 is available hours before gate closure) is the obvious next step.
+* ² The Swedish "forecasts" on ENTSO-E are suspiciously close to realised output (solar MAE 6 MW,
+  correlation 1.00), probably overwritten after the fact. One more reason not to use them.
+* The test year has now been used for eight comparisons; the live track record is the real check.
+
 ### Gas price (TTF) as an input: no gain
 
 Tested whether the Dutch TTF gas price, Europe's gas benchmark, improves the forecast. Source:
@@ -217,6 +284,10 @@ published auction prices to the dashboard.
 * `live/dashboard.html`, published at **https://antevgre.github.io/Elprisprognos/**: tomorrow's forecast
   with intervals, the next 7 days, the last 14 days against outcomes, and the live scoreboard (MAE against three benchmarks, pinball loss, interval coverage) per
   horizon next to the backtest.
+* Since 2026-12-19 the day-ahead model also uses our wind/solar forecasts and German residual
+  load. Its quantiles still calibrate on the stored errors of the previous model until the
+  182-day window has refilled (about June 2027), so the day-ahead bands are slightly
+  conservative until then.
 * `live/scores.csv`: one row per settled live forecast (delivery day x horizon).
 
 ```bash
@@ -304,6 +375,8 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | ENTSO-E Transparency Platform (`entsoe-py`) | SE3 day-ahead load forecast, nuclear output (SE3, FI), reservoir filling (SE, NO), D-1 prices SE2/NO1/FI | yes (free) |
 | ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
 | Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
+| ENTSO-E actual generation per type (A75), wind and solar forecasts (A69), load forecast (A65) | realised wind/solar in DE-LU, DK1, DK2, SE3, SE4 (to fit our weather → MW mapping), German load forecast; TSO forecasts only for comparison and the oracle | same key |
+| Open-Meteo Previous Runs API, 35 more points | 100 m wind and solar radiation (≥ 48 h) for our own wind/solar forecasts | no |
 | Yahoo Finance `TTF=F` (`yfinance`) | TTF gas front-month closes, gas experiment only; cached locally, not redistributed | no |
 | Open-Meteo Previous Runs API | weather forecasts issued ≥ 48 h before delivery (no leakage) | no |
 | `holidays` package | Swedish public holidays | no |
@@ -314,6 +387,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 pip install -r requirements.txt
 python scripts/run_backtest.py          # downloads data to data/, writes reports/
 python scripts/run_probabilistic.py     # quantile forecasts (after run_backtest.py)
+python scripts/run_res_experiment.py    # wind/solar + residual load experiment (~25 min download first)
 python -m pytest tests
 ```
 
@@ -335,9 +409,11 @@ src/elprisprognos/entsoe_data.py  ENTSO-E fundamentals aligned to gate closure
 src/elprisprognos/outages.py   nuclear outage UMMs, point-in-time (revision history)
 src/elprisprognos/probabilistic.py  quantile forecasts (empirical, asinh, QRA) + pinball/coverage
 src/elprisprognos/gas.py       TTF gas price aligned to gate closure (Yahoo Finance)
+src/elprisprognos/renewables.py own wind/solar forecasts, German residual load (point-in-time)
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
+scripts/run_res_experiment.py  wind/solar + German residual load: with vs without vs oracle
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)
@@ -351,9 +427,11 @@ tests/                         leakage and DST tests
 
 ## Limitations
 
-* ENTSO-E wind/solar day-ahead forecasts are deliberately not used: they are only
-  guaranteed to be published after gate closure. Wind enters through our own ≥ 48 h
-  weather forecasts.
+* The TSOs' wind/solar day-ahead forecasts on ENTSO-E are not used as inputs: they are
+  published after gate closure. Our own wind/solar forecasts use weather runs ≥ 48 h old and a
+  linear power-curve mapping; they are roughly twice as far off as the TSOs' for German wind.
+  The German load forecast is stored as currently published (possible later revisions, as for SE3).
+  Day-ahead only; the 2–7 day models do not have these inputs yet.
 * UMM revision histories are fetched per outage over a one-year window around its latest
   start date; for 0.5 % of outages some early revisions fall outside it (then the earliest
   revision found is used from its publication time on, which is conservative).

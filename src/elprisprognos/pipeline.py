@@ -120,6 +120,13 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     hourly = dict(weather)
     if h == 1:
         hourly.update(ent["hourly"])
+        # wind/solar forecasts and German residual load (scripts/run_res_experiment.py:
+        # test MAE 18.3 -> 17.4). Built from lead-2 weather; the German load forecast
+        # only exists for D+1, so day-ahead only.
+        from .renewables import START as RES_START, build_res_features, download_entsoe_res
+        download_entsoe_res(RES_START, ahead, data_dir, tso=False)  # no-op once cached
+        res, _ = build_res_features(pd.date_range(WEATHER_START, end, freq="D"), data_dir)
+        hourly.update(res)
 
     days = calendar.index
     daily = calendar.copy()

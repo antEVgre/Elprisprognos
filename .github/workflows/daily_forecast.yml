@@ -7,7 +7,7 @@
 # as "live", and a late run never overwrites a live forecast.
 #
 # Needs the repository secret ENTSOE_API_KEY. The first run downloads the full
-# history (~2 hours, mostly ENTSO-E; weather for lead times 3-7 days is added on the
+# history (~2 hours, mostly ENTSO-E, plus ~15 minutes for the wind/solar and German load history; weather for lead times 3-7 days is added on the
 # first run after this change); later runs restore it from the Actions
 # cache and only fetch the last three weeks (a few minutes).
 #

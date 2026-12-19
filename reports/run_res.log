@@ -1,0 +1,42 @@
+Generation forecasts, test year (MW):
+              hours   mean_MW  MAE_ours  MAE_tso  corr_ours  corr_tso
+series                                                              
+wind_DE_LU    8737  16217.72   3234.59  1462.29       0.92      0.98
+solar_DE_LU   8737   9720.53   1295.39   672.47       0.99      1.00
+wind_DK_1     7760   1895.19    462.22   535.57       0.89      0.96
+solar_DK_1    7642    467.19    150.77    94.56       0.91      0.97
+wind_DK_2     7760    537.76    142.94   122.28       0.89      0.93
+solar_DK_2    7021    217.34     58.05    46.64       0.93      0.97
+wind_SE_3     8665   1302.34    301.36    61.30       0.89      0.99
+solar_SE_3    8665    212.20     42.76     5.95       0.97      1.00
+wind_SE_4     8665    621.02    162.41    27.61       0.88      0.99
+solar_SE_4    8665     99.91     25.19     5.30       0.96      1.00
+
+== test ('2025-12-15', '2026-12-14') (1940s) ==
+                                 MAE    RMSE   rMAE   bias
+model                                                    
+ens_full_umm_wx_res_oracle   16.876  24.415  0.499 -5.395
+ens_full_umm_wx_res          17.436  25.275  0.515 -5.758
+lear_full_umm_wx_res_oracle  18.127  25.715  0.536 -3.860
+ens_full_umm_wx              18.283  26.653  0.540 -4.496
+gbm_full_umm_wx_res_oracle   18.442  27.249  0.545 -6.930
+lear_full_umm_wx_res         18.537  26.284  0.548 -4.507
+gbm_full_umm_wx_res          18.980  28.153  0.561 -7.009
+lear_full_umm_wx             19.206  27.521  0.568 -3.721
+gbm_full_umm_wx              20.331  29.966  0.601 -5.270
+naive_d-1                    32.277  45.581  0.954 -0.546
+naive_weekday                33.840  47.715  1.000 -0.777
+lear_full_umm_wx_res             18.54 vs 19.21  DM -2.53  p 0.011
+lear_full_umm_wx_res_oracle      18.13 vs 19.21  DM -3.52  p 0.000
+gbm_full_umm_wx_res              18.98 vs 20.33  DM -4.68  p 0.000
+gbm_full_umm_wx_res_oracle       18.44 vs 20.33  DM -5.67  p 0.000
+ens_full_umm_wx_res              17.44 vs 18.28  DM -3.63  p 0.000
+ens_full_umm_wx_res_oracle       16.88 vs 18.28  DM -4.84  p 0.000
+
+MAE by quartile of German residual load:
+           price  ens_full_umm_wx  ens_full_umm_wx_res  ens_full_umm_wx_res_oracle
+q                                                                                
+Q1 low    35.18            13.71                13.05                       12.35
+Q2        68.42            15.97                15.53                       15.29
+Q3        87.75            17.63                17.00                       16.81
+Q4 high  132.24            25.82                24.16                       23.05

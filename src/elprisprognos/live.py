@@ -64,6 +64,9 @@ def update_all(data_dir: Path, today: pd.Timestamp, days_back: int = 21) -> None
         from .entsoe_data import update_entsoe
         from .outages import update_nuclear_umm
         _try("ENTSO-E", update_entsoe, start, end, data_dir)
+        from .renewables import update_entsoe_res, update_res_weather
+        _try("ENTSO-E wind/solar/DE load", update_entsoe_res, start, end, data_dir)
+        _try("weather wind/solar", update_res_weather, start, end, data_dir)
         _try("nuclear UMM", update_nuclear_umm,
              (today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
              (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)

@@ -112,6 +112,7 @@ En känd svaghet som står i README: ENTSO-E:s lastprognos lagras som den ser ut
 | Lastprognos SE3 | efterfrågan, enligt Svenska kraftnät | `entsoe_data.py:135` |
 | Kärnkraft SE3 och FI | basutbud ~6,9 GW i SE3 | `entsoe_data.py:154`, `pipeline.py:60-83` |
 | Magasinsfyllnad SE och NO | vattenvärdet | `entsoe_data.py:159` |
+| Egen vind- och solprognos (MW) för SE3, SE4, DK1, DK2 och tysk residuallast | utbud med marginalkostnad noll, och hur långt upp i den tyska meritordningen priset går | `renewables.py` |
 
 Ett mönster värt att lägga märke till: **laggarna är "tillstånd", vädret är "nyheter".** Gårdagens pris innehåller redan det mesta som rör sig långsamt (gaspris, vattenläge, en reaktor som stått i en vecka). Det som kan ändras mellan i dag och i morgon, och som inte syns i i dag, är främst vädret. Det förklarar resultaten i avsnitt 9.
 
@@ -223,7 +224,8 @@ Det här är en av de saker som skiljer ett seriöst prognosarbete från en Kagg
 | + kalender + grannpriser | 22,0 | 0,65 |
 | + väder | 19,7 | 0,58 |
 | Ensemble LEAR + LightGBM | 18,8 | 0,56 |
-| + ENTSO-E och UMM | **18,3** | **0,54** |
+| + ENTSO-E och UMM | 18,3 | 0,54 |
+| + egen vind/sol-prognos och tysk residuallast | **17,4** | **0,52** |
 
 Den största enskilda förbättringen kom från att gå från naivt till LEAR (−30 %). Den näst största från väder (−11 %).
 
@@ -346,6 +348,16 @@ UMM-signalen i sig är bra. Den förutsäger faktisk kärnkraftsproduktion bätt
 ### Varför gaspriset inte gav något (PR #5)
 
 Gas sätter ofta marginalpriset i Tyskland, och Tyskland är kopplat till SE3 via SE4 och DK. Men i informationsmängden finns redan Tysklands day-ahead-pris för D-1, som är satt *med* den dagens gaspris. Den senaste gasstängning vi får använda är från D-2 (`gas.py:68-85` i PR #5), alltså äldre än den information Tysklands D-1-pris redan bär. Resultat: validering något sämre (17,26 → 17,32, p = 0,15), test ensemble 18,28 → 18,22 (p = 0,40). Ingen signifikant vinst.
+
+### Varför vind, sol och tysk residuallast gav −4,6 % (PR #10)
+
+**Residuallast** är last minus vind och sol: den efterfrågan som värmekraft, import och lagring måste täcka. I Tyskland avgör den hur långt upp i meritordningen priset hamnar (brunkol → stenkol → gas), och SE3 är kopplat till Tyskland via SE4 och DK många timmar. Det är därför den variabeln en handlare tittar på först.
+
+Den självklara källan, TSO:ernas vind- och solprognoser på ENTSO-E, **läcker**: de måste bara publiceras kl. 18 dagen före, och när vi kollade 10:30, 11:07 och 11:31 den 19 december fanns de inte för något av de fem områdena, medan Tysklands lastprognos fanns. Vi gör därför som en tradingdesk: en egen prognos från väderkörningar som fanns före gate closure, omräknad till MW med en modell anpassad på realiserad produktion fram till D-2 (`renewables.py`). Vind går via en generisk effektkurva per punkt, sol via instrålningen.
+
+Resultat på teståret: ensemble 18,28 → 17,44 (p < 0,001). Varför hjälper det när vi redan hade vindhastigheter? De gamla var fyra punkter. De nya är kapacitetsviktade MW över hela flottor, inklusive havsvind och sol, kombinerade med TSO:ns lastprognos till just den storhet som den tyska meritordningen svarar på. Det stämmer med lärdomen nedan: det är *nyheter* om morgondagen, inte tillstånd.
+
+Ett "orakel" med TSO-prognoserna (som alltså inte hade gått att använda) ger 16,88. Våra prognoser tar 60 % av den vinsten. Resten handlar mest om prognosens ålder: vår väderkörning är minst 48 timmar gammal, TSO:ns några timmar. En färskare körning är nästa naturliga steg.
 
 ### Den gemensamma lärdomen
 
