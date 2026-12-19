@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from elprisprognos.data import load_matrix  # noqa: E402
 from elprisprognos.live import TZ, scorecard  # noqa: E402
-from elprisprognos.live_eval import MIN_DAYS_DM, update_scores  # noqa: E402
+from elprisprognos.live_eval import MIN_DAYS_DM, SHADOW_MIN_DAYS, shadow_board, update_scores  # noqa: E402
 
 W, H, PAD_L, PAD_R, PAD_T, PAD_B = 760, 260, 48, 12, 12, 28
 
@@ -194,6 +194,21 @@ def build(root: Path = ROOT) -> Path:
             iv_rows.append(f"<tr><td>{h}</td><td>0</td><td colspan='4'>–</td>{bt_iv}</tr>")
     n_live = int(board.days.sum()) if not board.empty else 0
 
+    # ---- shadow models (fresher weather), scored against the live day-ahead forecast
+    shadow = shadow_board(root / "live", m)
+    names = {"ecmwf_fresh": "ECMWF, 00 UTC run of the issue day",
+             "blend_fresh": "Blend of 5 models, 00 UTC runs of the issue day"}
+    sh_rows = []
+    for v, label in names.items():
+        r = shadow[shadow.variant == v].iloc[0] if not shadow.empty and v in set(shadow.variant) else None
+        if r is None:
+            sh_rows.append(f"<tr><td>{label}</td><td>0</td><td colspan='4'>no settled shadow forecast yet</td></tr>")
+            continue
+        dm = f"{r.dm_p:.2f}" if pd.notna(r.dm_p) else "–"
+        verdict = "switch" if r.switch else ("keep testing" if r.days < SHADOW_MIN_DAYS else "no gain")
+        sh_rows.append(f"<tr><td>{label}</td><td>{r.days:.0f}</td><td>{r.mae:.1f}</td>"
+                       f"<td>{r.mae_production:.1f}</td><td>{dm}</td><td>{verdict}</td></tr>")
+
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -276,6 +291,15 @@ Backtest = test year 2025-12-15 – 2026-12-14.</p>
 {''.join(iv_rows)}</table>
 <p class="note">Pinball loss averaged over the 5–95 % quantiles (lower is better). The benchmark is the naive forecast
 with empirical quantiles of its own errors over the last 182 known days.</p>
+
+<h2>Shadow test: fresher weather</h2>
+<p class="note">The live model uses weather forecasts at least 48 hours old. Two shadow versions of the same
+day-ahead model use the 00 UTC weather runs of the issue day instead, published around 06:30 UTC, before gate
+closure. They run every morning next to the live model but never feed the published forecast. Rule fixed in
+advance: a version replaces the live weather after at least {SHADOW_MIN_DAYS} settled days if it is better with
+Diebold-Mariano p &lt; 0.05. Backtest (test year): ECMWF 17.15 vs live model 17.44 EUR/MWh, p = 0.064.</p>
+<table><tr><th>Shadow version</th><th>Days</th><th>MAE</th><th>Live model MAE</th><th>DM p</th><th>Status</th></tr>
+{''.join(sh_rows)}</table>
 
 <h2>Method</h2>
 <p class="note">Mean of LEAR and LightGBM, re-estimated every day on two years of data, one model per horizon

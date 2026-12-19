@@ -70,6 +70,21 @@ def update_all(data_dir: Path, today: pd.Timestamp, days_back: int = 21) -> None
         _try("nuclear UMM", update_nuclear_umm,
              (today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
              (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)
+    _try("shadow weather runs", update_shadow_runs, data_dir, today)
+
+
+def update_shadow_runs(data_dir: Path, today: pd.Timestamp) -> None:
+    """00 UTC runs for the shadow forecasts: the last few days of every blend
+    model (today's run is the fresh one for tomorrow), plus a capped backfill of
+    the other models' archive so the blend's training history grows daily."""
+    from .weather_runs import (BLEND_MODELS, BLEND_START, MODEL, START, download_runs,
+                               ensure_seed)
+    ensure_seed(data_dir)
+    recent = (today - pd.Timedelta(days=3)).strftime("%Y-%m-%d")
+    for model in BLEND_MODELS:
+        first = START if model == MODEL else BLEND_START
+        download_runs(recent, today.strftime("%Y-%m-%d"), data_dir, model=model)
+        download_runs(first, today.strftime("%Y-%m-%d"), data_dir, model=model, max_new=12)
 
 
 def _load(path: Path) -> pd.DataFrame:
@@ -126,6 +141,41 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
     out = merge_into_store(store, new)
     live_dir.mkdir(parents=True, exist_ok=True)
     out.to_parquet(path, index=False)
+    if 1 in horizons:
+        _try("shadow forecasts", shadow_forecast, issue_day, data_dir, live_dir, now)
+    return new
+
+
+SHADOW_VARIANTS = ("ecmwf_fresh", "blend_fresh")
+
+
+def shadow_forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
+                    now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Day-ahead point forecasts of the shadow models (same model, fresher weather;
+    see ``weather_runs.py``), stored in ``live/shadow.parquet`` with the same
+    issue-time rules as the live store. They never feed the published forecast:
+    they are scored against it on live data (``live_eval.shadow_board``)."""
+    day = issue_day + pd.Timedelta(days=1)
+    rows = []
+    for variant in SHADOW_VARIANTS:
+        m, models = build_horizon_models(1, "SE3", data_dir, weather_variant=variant)
+        members = [mod for mod in models if mod.name.startswith(("lear_h1_", "gbm_h1_"))]
+        point = np.mean([mod.predict(m.loc[:issue_day], day) for mod in members], axis=0)
+        rows.append(pd.DataFrame({"delivery_day": day, "hour": np.arange(24),
+                                  "variant": variant, "point": point}))
+    new = pd.concat(rows, ignore_index=True)
+    done = pd.Timestamp.now(tz="UTC") if now is None else now
+    new["issued_at"] = done
+    new["source"] = "live" if done < gate_closure(day) else "backfill"
+    path = live_dir / "shadow.parquet"
+    store = pd.read_parquet(path) if path.exists() else new.iloc[:0]
+    live = set(zip(store.delivery_day[store.source == "live"], store.variant[store.source == "live"]))
+    new = new[[s == "live" or k not in live
+               for s, k in zip(new.source, zip(new.delivery_day, new.variant))]]
+    keys = set(zip(new.delivery_day, new.variant))
+    keep = [k not in keys for k in zip(store.delivery_day, store.variant)]
+    pd.concat([store[keep], new], ignore_index=True) \
+        .sort_values(["variant", "delivery_day", "hour"]).to_parquet(path, index=False)
     return new
 
 

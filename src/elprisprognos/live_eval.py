@@ -164,3 +164,46 @@ def update_scores(live_dir: Path, m: pd.DataFrame) -> tuple[pd.DataFrame, pd.Dat
             .to_csv(Path(live_dir) / "scores.csv", index=False, float_format="%.3f")
     board = scoreboard(hourly, daily) if not daily.empty else pd.DataFrame()
     return daily, board
+
+
+# --------------------------------------------------------------------------- #
+# Shadow models: same day-ahead model, fresher weather (pre-registered test)
+# --------------------------------------------------------------------------- #
+SHADOW_MIN_DAYS = 90   # decision rule, fixed 2026-12-19 before any shadow forecast:
+SHADOW_ALPHA = 0.05    # a variant replaces the weather of the live day-ahead model once
+#                        it has >= 90 settled days and beats it with DM p < 0.05.
+
+
+def shadow_board(live_dir: Path, m: pd.DataFrame) -> pd.DataFrame:
+    """Each shadow variant against the live day-ahead forecast, on the delivery
+    days where both were finished before gate closure and the price is known.
+    Writes ``shadow_scores.csv`` (one row per day and variant)."""
+    path = Path(live_dir) / "shadow.parquet"
+    if not path.exists():
+        return pd.DataFrame()
+    sh = pd.read_parquet(path)
+    sh = sh[(sh.source == "live") &
+            (sh.issued_at < [gate_closure(d) for d in sh.delivery_day])]
+    prod = live_only(pd.read_parquet(Path(live_dir) / "forecasts.parquet"))
+    prod = prod[prod.horizon == 1][["delivery_day", "hour", "point"]] \
+        .rename(columns={"point": "production"})
+    d = sh.merge(prod, on=["delivery_day", "hour"])
+    d = d[d.delivery_day.isin(m.index)]
+    if d.empty:
+        return pd.DataFrame()
+    d["actual"] = [m.at[k] for k in zip(d.delivery_day, d.hour)]
+    rows, daily = [], []
+    for v, g in d.groupby("variant"):
+        g = g.rename(columns={"point": "shadow"})
+        e = g.assign(err=(g.shadow - g.actual).abs(), err_prod=(g.production - g.actual).abs())
+        day = e.groupby("delivery_day")[["err", "err_prod"]].mean().reset_index()
+        daily.append(day.assign(variant=v))
+        n = len(day)
+        p = diebold_mariano(g, "shadow", "production")[1] if n >= MIN_DAYS_DM else np.nan
+        rows.append({"variant": v, "days": n, "mae": day.err.mean(),
+                     "mae_production": day.err_prod.mean(), "dm_p": p,
+                     "switch": bool(n >= SHADOW_MIN_DAYS and p < SHADOW_ALPHA
+                                    and day.err.mean() < day.err_prod.mean())})
+    pd.concat(daily).rename(columns={"err": "mae", "err_prod": "mae_production"}) \
+        .to_csv(Path(live_dir) / "shadow_scores.csv", index=False, float_format="%.3f")
+    return pd.DataFrame(rows)

@@ -363,6 +363,8 @@ Ett "orakel" med TSO-prognoserna (som alltså inte hade gått att använda) ger 
 
 Vädret vi använder är minst 48 timmar gammalt. Den färskaste körning en handlare faktiskt har vid budstoppet är ECMWF:s körning från 00 UTC samma dag, som är klar ungefär 06:30 UTC. Med samma vädermodell gav den ett dygn färskare körningen 17,79 → 17,15 (p < 0,001), alltså en tydlig vinst. Men ECMWF ensam är sämre än den blandning av modeller vi använder i dag, så mot produktionsmodellen blev det bara 17,44 → 17,15 (p = 0,064). Regeln vi satte i förväg krävde p < 0,05, så produktionen ändras inte. Lärdomen gäller metod lika mycket som marknad: två effekter (färskare men en sämre enskild modell) kan ta ut varandra, och en kontrollgrupp som håller den ena fast är det som gör att man kan se dem var för sig.
 
+Nästa steg testas därför framåt i tiden i stället för på teståret: två skuggmodeller (ECMWF ensam och en blandning av fem modellers färska körningar) körs varje morgon bredvid livemodellen och poängsätts mot den på dashboarden. Regeln är bestämd i förväg: minst 90 dagar och p < 0,05 innan något byts. Det är så en desk testar en ny datakälla: parallellt, i skarpt läge, utan att röra det som handlas på.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.

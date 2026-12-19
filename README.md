@@ -234,9 +234,8 @@ DM p < 0.05) fixed before the run ([`scripts/run_fresh_weather_experiment.py`](s
   the rule, so **production is unchanged**. Choosing now to go live anyway, after seeing the
   number, would be exactly the test-set tuning the rule is there to prevent.
 * The clear next step is to get both: a fresh run *and* several models. Most other models are only
-  archived in the Single Runs API from April 2026, too short to backtest, so the fair test is
-  forward-looking: log the fresh runs of several models every morning from now on and compare
-  on live data.
+  archived in the Single Runs API from April 2026, too short to backtest, so this is now tested
+  forward on live data (*Shadow test*, below).
 
 ### Gas price (TTF) as an input: no gain
 
@@ -330,6 +329,34 @@ python scripts/forecast_live.py --actuals-only     # after the auction: add publ
 
 The job needs the repository secret `ENTSOE_API_KEY`.
 
+### Shadow test: fresher weather on live data
+
+From the first morning run after this change, two shadow versions of the day-ahead model run every morning next to the live
+model ([`live.shadow_forecast`](src/elprisprognos/live.py)). They are the same model with every
+weather input taken from the 00 UTC runs of the issue day instead of runs ≥ 48 h old:
+
+* `ecmwf_fresh`: ECMWF IFS alone, exactly as in the backtest above;
+* `blend_fresh`: the hour-by-hour mean of five models' 00 UTC runs (ECMWF IFS, ICON-EU, GFS,
+  ARPEGE Europe, UK Met Office 10 km). On 2026-12-19 Open-Meteo had ECMWF, GFS, ARPEGE and UKMO
+  runs complete 4.5–7 hours after initialisation, so the 00 UTC runs are in before the 08:45 UTC
+  forecast run (ICON-EU's timing was not checked); a model whose run is missing on a morning is
+  simply left out of that day's blend. Before the other models' archive starts (April 2026)
+  the training history is ECMWF alone; each morning also backfills 12 older runs per model, so
+  the blend's own history fills in over about three weeks.
+
+If the issue day's run is not out yet (the 06:15 UTC backup run), the run from the day before is
+used for those hours; the 08:45 run then replaces the shadow forecast. Shadow forecasts never
+feed the published forecast. They are stored in `live/shadow.parquet` with the same gate-closure
+rule as live forecasts and scored on the dashboard against the live day-ahead forecast
+(`live/shadow_scores.csv`). **Decision rule, fixed before the first shadow forecast:** a variant
+replaces the live weather inputs once it has at least 90 settled days and beats the live model
+with Diebold-Mariano p < 0.05. With the expected gain of 1–2 %, that may well take longer than 90
+days, or never happen; either answer is a result.
+
+The ECMWF history the shadow models train on (~1,000 runs) is committed under `seed/` (used
+columns only, float32; Open-Meteo data, CC BY 4.0), because the free API allows about 250 such
+runs a day and a fresh runner could not rebuild it in one go.
+
 ### Live evaluation
 
 The live track record is the only evaluation that no modelling choice can have been
@@ -408,7 +435,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
 | Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
 | ENTSO-E actual generation per type (A75), wind and solar forecasts (A69), load forecast (A65) | realised wind/solar in DE-LU, DK1, DK2, SE3, SE4 (to fit our weather → MW mapping), German load forecast; TSO forecasts only for comparison and the oracle | same key |
-| Open-Meteo Single Runs API (`single-runs-api.open-meteo.com`) | ECMWF IFS 00 UTC runs of D-1/D-2, fresh-weather experiment only | no |
+| Open-Meteo Single Runs API (`single-runs-api.open-meteo.com`) | 00 UTC runs of D-1/D-2 (ECMWF IFS, ICON-EU, GFS, ARPEGE, UKMO): fresh-weather experiment and shadow forecasts | no |
 | Open-Meteo Previous Runs API, 35 more points | 100 m wind and solar radiation (≥ 48 h) for our own wind/solar forecasts | no |
 | Yahoo Finance `TTF=F` (`yfinance`) | TTF gas front-month closes, gas experiment only; cached locally, not redistributed | no |
 | Open-Meteo Previous Runs API | weather forecasts issued ≥ 48 h before delivery (no leakage) | no |
@@ -443,7 +470,7 @@ src/elprisprognos/outages.py   nuclear outage UMMs, point-in-time (revision hist
 src/elprisprognos/probabilistic.py  quantile forecasts (empirical, asinh, QRA) + pinball/coverage
 src/elprisprognos/gas.py       TTF gas price aligned to gate closure (Yahoo Finance)
 src/elprisprognos/renewables.py own wind/solar forecasts, German residual load (point-in-time)
-src/elprisprognos/weather_runs.py ECMWF 00 UTC runs of D-1 and D-2 (Single Runs API)
+src/elprisprognos/weather_runs.py 00 UTC runs of D-1 and D-2 per model, multi-model blend (Single Runs API)
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
