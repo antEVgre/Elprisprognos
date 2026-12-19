@@ -16,7 +16,8 @@ Regulation (EU) 543/2013:
 
 The wind and solar day-ahead forecasts are deliberately left out: they are only
 guaranteed to be published after the auction has closed. Wind enters the model
-through our own lead >= 48 h weather forecasts instead.
+through our own lead >= 48 h weather forecasts instead, and since stage 2d as
+our own wind/solar generation forecasts (``renewables.py``).
 """
 
 from __future__ import annotations
