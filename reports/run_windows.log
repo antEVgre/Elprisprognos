@@ -1,0 +1,58 @@
+== validation ('2024-12-15', '2025-12-14') (325s) ==
+                      MAE    RMSE   rMAE   bias
+model                                         
+lear_cal_nb_728d  17.444  27.897  0.669 -3.708
+lear_cal_nb_364d  17.928  28.735  0.688 -3.671
+lear_cal_nb_win   18.294  28.633  0.702 -3.577
+lear_cal_nb_84d   20.287  30.694  0.778 -3.536
+lear_cal_nb_56d   20.860  31.164  0.800 -3.391
+naive_d-1         25.016  38.389  0.960 -0.031
+naive_weekday     26.064  39.615  1.000  0.754
+lear_cal_nb_win         18.29 vs lear_cal_nb_728d    17.44  DM +3.47  p 0.001
+lear_cal_nb_56d         20.86 vs lear_cal_nb_728d    17.44  DM +6.46  p 0.000
+lear_cal_nb_84d         20.29 vs lear_cal_nb_728d    17.44  DM +6.67  p 0.000
+lear_cal_nb_364d        17.93 vs lear_cal_nb_728d    17.44  DM +2.75  p 0.006
+lear_cal_nb_win         18.29 vs naive_weekday       26.06  DM -6.29  p 0.000
+By quarter:
+ delivery_day           2024Q4  2025Q1  2025Q2  2025Q3  2025Q4
+price                   23.58   56.21   31.55   41.33   60.40
+MAE lear_cal_nb_56d     19.16   26.27   15.41   17.97   24.90
+MAE lear_cal_nb_84d     15.32   25.64   15.24   17.80   24.16
+MAE lear_cal_nb_364d    15.99   22.82   13.52   15.17   21.23
+MAE lear_cal_nb_728d    12.63   22.40   13.42   14.72   20.81
+MAE lear_cal_nb_win     14.20   23.39   13.56   15.64   22.11
+bias lear_cal_nb_56d    11.09   -4.47    2.37   -8.05   -6.65
+bias lear_cal_nb_84d     4.45   -4.76    4.29   -7.75   -8.21
+bias lear_cal_nb_364d    2.11   -8.45    1.50   -4.49   -4.51
+bias lear_cal_nb_728d   -1.50   -8.83    2.00   -4.09   -4.51
+bias lear_cal_nb_win     4.04   -6.63    2.54   -6.10   -5.97
+== test ('2025-12-15', '2026-12-14') (771s) ==
+                      MAE    RMSE   rMAE   bias
+model                                         
+ens_live          17.391  25.259  0.514 -5.748
+ens_lear_win_gbm  18.195  27.048  0.538 -6.551
+lear_live_728d    18.532  26.278  0.548 -4.478
+gbm_live          18.864  28.120  0.557 -7.018
+lear_live_win     19.538  28.183  0.577 -6.083
+lear_live_364d    20.858  30.072  0.616 -9.774
+lear_live_84d     21.935  31.671  0.648 -5.154
+lear_live_56d     22.998  33.007  0.680 -4.926
+naive_d-1         32.277  45.581  0.954 -0.546
+naive_weekday     33.840  47.715  1.000 -0.777
+ens_lear_win_gbm        18.20 vs ens_live            17.39  DM +2.89  p 0.004
+lear_live_win           19.54 vs lear_live_728d      18.53  DM +2.20  p 0.028
+lear_live_56d           23.00 vs lear_live_728d      18.53  DM +6.18  p 0.000
+lear_live_84d           21.94 vs lear_live_728d      18.53  DM +5.53  p 0.000
+lear_live_364d          20.86 vs lear_live_728d      18.53  DM +4.13  p 0.000
+ens_lear_win_gbm        18.20 vs naive_weekday       33.84  DM -10.44  p 0.000
+By quarter:
+ delivery_day           2025Q4  2026Q1  2026Q2  2026Q3  2026Q4
+price                   36.12   86.00   64.69   62.04  127.73
+MAE lear_live_728d      11.79   14.75   15.88   19.30   26.87
+MAE lear_live_win       12.87   14.83   16.85   20.11   29.26
+MAE ens_live            11.65   13.40   14.83   17.68   26.25
+MAE ens_lear_win_gbm    12.14   13.72   15.40   18.06   28.49
+bias lear_live_728d      3.86   -0.20   -5.83   -6.89   -6.90
+bias lear_live_win       7.09   -4.22   -5.31   -4.09  -14.69
+bias ens_live            3.23   -2.79   -5.65   -6.53  -10.49
+bias ens_lear_win_gbm    4.84   -4.80   -5.39   -5.13  -14.39
