@@ -116,3 +116,16 @@ def test_multi_day_horizon_uses_only_prices_up_to_issue_day(matrix):
     after = forecast_day(models_t, tampered, day, horizon=h)
     for m in models:
         np.testing.assert_allclose(before[m.name], after[m.name])
+
+
+def test_lear_short_window_fewer_days_than_features(matrix):
+    """A 28-day window has fewer training days than LEAR's 103 features; the AIC
+    falls back to var(y) as noise variance instead of failing, and stays leak-free."""
+    model = LEAR(28)
+    day = matrix.index[400]
+    before = model.predict(matrix.loc[: day - pd.Timedelta(days=1)], day)
+    tampered = matrix.copy()
+    tampered.loc[day:] = 1e6
+    after = model.predict(tampered.loc[: day - pd.Timedelta(days=1)], day)
+    assert np.isfinite(before).all()
+    np.testing.assert_allclose(before, after)

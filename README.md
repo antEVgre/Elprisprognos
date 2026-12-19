@@ -238,6 +238,44 @@ DM p < 0.05) fixed before the run ([`scripts/run_fresh_weather_experiment.py`](s
   forward-looking: log the fresh runs of several models every morning from now on and compare
   on live data.
 
+### Several calibration windows for LEAR: worse, not live
+
+In the EPF literature, averaging LEAR forecasts fitted on different calibration windows is one of
+the cheapest robust gains (Marcjasz, Serafin & Weron 2018; Hubicka, Marcjasz & Weron 2019; Lago et
+al. 2021 average 56, 84, 1092 and 1456 days). The idea: a short window adapts quickly to a new
+price level, a long one is stable, and their errors partly cancel. Tested with windows of
+**56, 84, 364 and 728 days**, equal weights, fixed before any result was seen, together with the
+decision rule (live only if the ensemble beats production with DM p < 0.05)
+([`scripts/run_windows_experiment.py`](scripts/run_windows_experiment.py)). A 3-year window is not
+possible with the live inputs: the weather and wind/solar archive starts in spring 2024.
+
+| MAE, EUR/MWh (bias) | 56 d | 84 d | 364 d | 728 d (production) | **Average of the four** | DM p, average vs 728 d |
+|---|---|---|---|---|---|---|
+| Validation: LEAR + calendar + neighbour prices | 20.86 (−3.4) | 20.29 (−3.5) | 17.93 (−3.7) | **17.44** (−3.7) | 18.29 (−3.6) | 0.001 (worse) |
+| Test: LEAR, live inputs | 23.00 (−4.9) | 21.94 (−5.2) | 20.86 (−9.8) | **18.53** (−4.5) | 19.54 (−6.1) | 0.028 (worse) |
+| Test: ensemble with LightGBM | | | | **17.39** (−5.7) | 18.20 (−6.6) | 0.004 (worse) |
+
+* **Averaging over windows makes the forecast worse in both years**, so production is unchanged.
+  The validation year had not been used for this question, which makes it the cleaner evidence;
+  the test year agrees.
+* **Short windows are far worse here than in the literature** (56 days: +20 % on validation,
+  +24 % on test). Two reasons, both specific to this setup. SE3 prices follow seasonal hydro and
+  weather patterns that a two-month window never sees, so the short model has to extrapolate from
+  the last eight weeks. And the live LEAR has 472 features: with 56 training days the AIC must
+  assume a noise variance (we use var(y), what the original LEAR implementation did), and the
+  resulting models are both sparse and noisy. On validation, where the 364-day window has more days
+  than features and needs no such assumption, it is still worse than 728 days.
+* **The level bias does not shrink, it grows** (ensemble −5.7 → −6.6 EUR/MWh). Short windows
+  over-forecast in calm quarters and under-forecast when prices jump: in Q4 2026 (mean price
+  128 EUR/MWh) the window average is −14.7 against −6.9 for 728 days. They chase the last weeks'
+  level rather than anticipate the next. Fixing the bias needs information about the coming level
+  (hydro balance, forward prices), not faster adaptation.
+* Short windows need fewer training days than features, so
+  [`LEAR`](src/elprisprognos/models.py) now falls back to var(y) as the AIC noise variance when
+  n ≤ p. The production model (728 days, n > p) is unaffected.
+* The test year has now been used for about ten comparisons. A negative result costs nothing in
+  that respect, but it is one more reason to let the live scores judge the next change.
+
 ### Gas price (TTF) as an input: no gain
 
 Tested whether the Dutch TTF gas price, Europe's gas benchmark, improves the forecast. Source:
@@ -449,6 +487,7 @@ scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
 scripts/run_res_experiment.py  wind/solar + German residual load: with vs without vs oracle
 scripts/run_fresh_weather_experiment.py  fresher weather run vs production
+scripts/run_windows_experiment.py  LEAR averaged over several calibration windows
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)

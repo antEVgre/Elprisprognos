@@ -1,0 +1,375 @@
+{
+  "validation": {
+    "period": [
+      "2024-12-15",
+      "2025-12-14"
+    ],
+    "windows": [
+      56,
+      84,
+      364,
+      728
+    ],
+    "metrics": [
+      {
+        "model": "lear_cal_nb_728d",
+        "MAE": 17.4436,
+        "RMSE": 27.8975,
+        "rMAE": 0.6693,
+        "bias": -3.7077
+      },
+      {
+        "model": "lear_cal_nb_364d",
+        "MAE": 17.9279,
+        "RMSE": 28.7354,
+        "rMAE": 0.6878,
+        "bias": -3.6715
+      },
+      {
+        "model": "lear_cal_nb_win",
+        "MAE": 18.2938,
+        "RMSE": 28.6333,
+        "rMAE": 0.7019,
+        "bias": -3.5766
+      },
+      {
+        "model": "lear_cal_nb_84d",
+        "MAE": 20.2865,
+        "RMSE": 30.6941,
+        "rMAE": 0.7783,
+        "bias": -3.5362
+      },
+      {
+        "model": "lear_cal_nb_56d",
+        "MAE": 20.8599,
+        "RMSE": 31.1635,
+        "rMAE": 0.8003,
+        "bias": -3.3912
+      },
+      {
+        "model": "naive_d-1",
+        "MAE": 25.0164,
+        "RMSE": 38.3892,
+        "rMAE": 0.9598,
+        "bias": -0.0305
+      },
+      {
+        "model": "naive_weekday",
+        "MAE": 26.0642,
+        "RMSE": 39.6152,
+        "rMAE": 1.0,
+        "bias": 0.7544
+      }
+    ],
+    "dm": {
+      "lear_cal_nb_win vs lear_cal_nb_728d": {
+        "MAE": 18.29380627029179,
+        "MAE_ref": 17.44355938407868,
+        "bias": -3.5766473831744934,
+        "bias_ref": -3.707680635772537,
+        "dm_stat": 3.4743501674924033,
+        "p": 0.0005120922710448728
+      },
+      "lear_cal_nb_56d vs lear_cal_nb_728d": {
+        "MAE": 20.859870655856575,
+        "MAE_ref": 17.44355938407868,
+        "bias": -3.391196884332517,
+        "bias_ref": -3.707680635772537,
+        "dm_stat": 6.46328770060256,
+        "p": 1.0245226889082915e-10
+      },
+      "lear_cal_nb_84d vs lear_cal_nb_728d": {
+        "MAE": 20.286502726692085,
+        "MAE_ref": 17.44355938407868,
+        "bias": -3.5362283091447804,
+        "bias_ref": -3.707680635772537,
+        "dm_stat": 6.674244859045019,
+        "p": 2.4850788093999654e-11
+      },
+      "lear_cal_nb_364d vs lear_cal_nb_728d": {
+        "MAE": 17.9279422456442,
+        "MAE_ref": 17.44355938407868,
+        "bias": -3.671483703448139,
+        "bias_ref": -3.707680635772537,
+        "dm_stat": 2.7475201617694642,
+        "p": 0.006004781686525185
+      },
+      "lear_cal_nb_win vs naive_weekday": {
+        "MAE": 18.29380627029179,
+        "MAE_ref": 26.064190336643833,
+        "bias": -3.5766473831744934,
+        "bias_ref": 0.7543995576484016,
+        "dm_stat": -6.293230059006908,
+        "p": 3.10927061875077e-10
+      }
+    },
+    "by_quarter": [
+      {
+        "delivery_day": "2024Q4",
+        "price": 23.58,
+        "MAE lear_cal_nb_56d": 19.162,
+        "MAE lear_cal_nb_84d": 15.325,
+        "MAE lear_cal_nb_364d": 15.993,
+        "MAE lear_cal_nb_728d": 12.627,
+        "MAE lear_cal_nb_win": 14.202,
+        "bias lear_cal_nb_56d": 11.089,
+        "bias lear_cal_nb_84d": 4.446,
+        "bias lear_cal_nb_364d": 2.108,
+        "bias lear_cal_nb_728d": -1.497,
+        "bias lear_cal_nb_win": 4.036
+      },
+      {
+        "delivery_day": "2025Q1",
+        "price": 56.208,
+        "MAE lear_cal_nb_56d": 26.273,
+        "MAE lear_cal_nb_84d": 25.639,
+        "MAE lear_cal_nb_364d": 22.824,
+        "MAE lear_cal_nb_728d": 22.402,
+        "MAE lear_cal_nb_win": 23.386,
+        "bias lear_cal_nb_56d": -4.471,
+        "bias lear_cal_nb_84d": -4.757,
+        "bias lear_cal_nb_364d": -8.454,
+        "bias lear_cal_nb_728d": -8.832,
+        "bias lear_cal_nb_win": -6.629
+      },
+      {
+        "delivery_day": "2025Q2",
+        "price": 31.554,
+        "MAE lear_cal_nb_56d": 15.412,
+        "MAE lear_cal_nb_84d": 15.242,
+        "MAE lear_cal_nb_364d": 13.516,
+        "MAE lear_cal_nb_728d": 13.423,
+        "MAE lear_cal_nb_win": 13.56,
+        "bias lear_cal_nb_56d": 2.372,
+        "bias lear_cal_nb_84d": 4.288,
+        "bias lear_cal_nb_364d": 1.496,
+        "bias lear_cal_nb_728d": 1.996,
+        "bias lear_cal_nb_win": 2.538
+      },
+      {
+        "delivery_day": "2025Q3",
+        "price": 41.326,
+        "MAE lear_cal_nb_56d": 17.971,
+        "MAE lear_cal_nb_84d": 17.799,
+        "MAE lear_cal_nb_364d": 15.17,
+        "MAE lear_cal_nb_728d": 14.718,
+        "MAE lear_cal_nb_win": 15.636,
+        "bias lear_cal_nb_56d": -8.051,
+        "bias lear_cal_nb_84d": -7.746,
+        "bias lear_cal_nb_364d": -4.492,
+        "bias lear_cal_nb_728d": -4.094,
+        "bias lear_cal_nb_win": -6.096
+      },
+      {
+        "delivery_day": "2025Q4",
+        "price": 60.396,
+        "MAE lear_cal_nb_56d": 24.904,
+        "MAE lear_cal_nb_84d": 24.16,
+        "MAE lear_cal_nb_364d": 21.227,
+        "MAE lear_cal_nb_728d": 20.807,
+        "MAE lear_cal_nb_win": 22.115,
+        "bias lear_cal_nb_56d": -6.654,
+        "bias lear_cal_nb_84d": -8.209,
+        "bias lear_cal_nb_364d": -4.506,
+        "bias lear_cal_nb_728d": -4.507,
+        "bias lear_cal_nb_win": -5.969
+      }
+    ]
+  },
+  "test": {
+    "period": [
+      "2025-12-15",
+      "2026-12-14"
+    ],
+    "windows": [
+      56,
+      84,
+      364,
+      728
+    ],
+    "metrics": [
+      {
+        "model": "ens_live",
+        "MAE": 17.3912,
+        "RMSE": 25.2593,
+        "rMAE": 0.5139,
+        "bias": -5.7483
+      },
+      {
+        "model": "ens_lear_win_gbm",
+        "MAE": 18.1953,
+        "RMSE": 27.0484,
+        "rMAE": 0.5377,
+        "bias": -6.5508
+      },
+      {
+        "model": "lear_live_728d",
+        "MAE": 18.5317,
+        "RMSE": 26.2778,
+        "rMAE": 0.5476,
+        "bias": -4.4784
+      },
+      {
+        "model": "gbm_live",
+        "MAE": 18.8643,
+        "RMSE": 28.1202,
+        "rMAE": 0.5575,
+        "bias": -7.0182
+      },
+      {
+        "model": "lear_live_win",
+        "MAE": 19.5376,
+        "RMSE": 28.183,
+        "rMAE": 0.5774,
+        "bias": -6.0834
+      },
+      {
+        "model": "lear_live_364d",
+        "MAE": 20.8583,
+        "RMSE": 30.0717,
+        "rMAE": 0.6164,
+        "bias": -9.7744
+      },
+      {
+        "model": "lear_live_84d",
+        "MAE": 21.9353,
+        "RMSE": 31.6715,
+        "rMAE": 0.6482,
+        "bias": -5.1542
+      },
+      {
+        "model": "lear_live_56d",
+        "MAE": 22.9981,
+        "RMSE": 33.0068,
+        "rMAE": 0.6796,
+        "bias": -4.9265
+      },
+      {
+        "model": "naive_d-1",
+        "MAE": 32.2773,
+        "RMSE": 45.5813,
+        "rMAE": 0.9538,
+        "bias": -0.5463
+      },
+      {
+        "model": "naive_weekday",
+        "MAE": 33.8396,
+        "RMSE": 47.7145,
+        "rMAE": 1.0,
+        "bias": -0.7767
+      }
+    ],
+    "dm": {
+      "ens_lear_win_gbm vs ens_live": {
+        "MAE": 18.195305712382655,
+        "MAE_ref": 17.391177320174393,
+        "bias": -6.550800430934864,
+        "bias_ref": -5.748303674135156,
+        "dm_stat": 2.889531114851161,
+        "p": 0.0038581682311678023
+      },
+      "lear_live_win vs lear_live_728d": {
+        "MAE": 19.537598553627173,
+        "MAE_ref": 18.531705522099468,
+        "bias": -6.083380537376386,
+        "bias_ref": -4.478387023776968,
+        "dm_stat": 2.2036696043282897,
+        "p": 0.027547588288047598
+      },
+      "lear_live_56d vs lear_live_728d": {
+        "MAE": 22.998057873614695,
+        "MAE_ref": 18.531705522099468,
+        "bias": -4.926469954323082,
+        "bias_ref": -4.478387023776968,
+        "dm_stat": 6.183837538161241,
+        "p": 6.256175577590284e-10
+      },
+      "lear_live_84d vs lear_live_728d": {
+        "MAE": 21.935313262256194,
+        "MAE_ref": 18.531705522099468,
+        "bias": -5.154243164738699,
+        "bias_ref": -4.478387023776968,
+        "dm_stat": 5.527812002782346,
+        "p": 3.2424923634977176e-08
+      },
+      "lear_live_364d vs lear_live_728d": {
+        "MAE": 20.85827630504101,
+        "MAE_ref": 18.531705522099468,
+        "bias": -9.774422006666795,
+        "bias_ref": -4.478387023776968,
+        "dm_stat": 4.129880680610442,
+        "p": 3.6295155561028025e-05
+      },
+      "ens_lear_win_gbm vs naive_weekday": {
+        "MAE": 18.195305712382655,
+        "MAE_ref": 33.83964981004567,
+        "bias": -6.550800430934864,
+        "bias_ref": -0.7766840720890414,
+        "dm_stat": -10.441935948672572,
+        "p": 0.0
+      }
+    },
+    "by_quarter": [
+      {
+        "delivery_day": "2025Q4",
+        "price": 36.123,
+        "MAE lear_live_728d": 11.791,
+        "MAE lear_live_win": 12.866,
+        "MAE ens_live": 11.649,
+        "MAE ens_lear_win_gbm": 12.136,
+        "bias lear_live_728d": 3.863,
+        "bias lear_live_win": 7.088,
+        "bias ens_live": 3.23,
+        "bias ens_lear_win_gbm": 4.842
+      },
+      {
+        "delivery_day": "2026Q1",
+        "price": 85.997,
+        "MAE lear_live_728d": 14.75,
+        "MAE lear_live_win": 14.832,
+        "MAE ens_live": 13.397,
+        "MAE ens_lear_win_gbm": 13.725,
+        "bias lear_live_728d": -0.201,
+        "bias lear_live_win": -4.217,
+        "bias ens_live": -2.789,
+        "bias ens_lear_win_gbm": -4.797
+      },
+      {
+        "delivery_day": "2026Q2",
+        "price": 64.691,
+        "MAE lear_live_728d": 15.882,
+        "MAE lear_live_win": 16.847,
+        "MAE ens_live": 14.827,
+        "MAE ens_lear_win_gbm": 15.398,
+        "bias lear_live_728d": -5.833,
+        "bias lear_live_win": -5.306,
+        "bias ens_live": -5.653,
+        "bias ens_lear_win_gbm": -5.389
+      },
+      {
+        "delivery_day": "2026Q3",
+        "price": 62.039,
+        "MAE lear_live_728d": 19.302,
+        "MAE lear_live_win": 20.106,
+        "MAE ens_live": 17.677,
+        "MAE ens_lear_win_gbm": 18.061,
+        "bias lear_live_728d": -6.887,
+        "bias lear_live_win": -4.093,
+        "bias ens_live": -6.528,
+        "bias ens_lear_win_gbm": -5.131
+      },
+      {
+        "delivery_day": "2026Q4",
+        "price": 127.727,
+        "MAE lear_live_728d": 26.868,
+        "MAE lear_live_win": 29.264,
+        "MAE ens_live": 26.248,
+        "MAE ens_lear_win_gbm": 28.492,
+        "bias lear_live_728d": -6.905,
+        "bias lear_live_win": -14.694,
+        "bias ens_live": -10.493,
+        "bias ens_lear_win_gbm": -14.388
+      }
+    ]
+  }
+}

@@ -159,10 +159,18 @@ class LEAR(Model):
         sd[sd == 0] = 1.0
         Xs, xs = (X - mu) / sd, (x_new - mu) / sd
 
+        # AIC needs the noise variance. scikit-learn estimates it from an OLS fit,
+        # which is impossible when there are fewer training days than features
+        # (short calibration windows). Then fall back to var(y), which is what
+        # scikit-learn < 1.1 always did and what the original LEAR of Lago et al.
+        # (2021) was run with: a feature enters only if it explains about 2/n of
+        # the variance, so short windows give sparse models.
+        short = len(Xs) <= Xs.shape[1] + 1
         out = np.empty(24)
         for h in range(24):
             y = z[train_idx, h]
-            m = LassoLarsIC(criterion="aic", max_iter=200).fit(Xs, y)
+            nv = (float(np.var(y)) or 1.0) if short else None
+            m = LassoLarsIC(criterion="aic", max_iter=200, noise_variance=nv).fit(Xs, y)
             out[h] = m.predict(xs)[0]
         return np.sinh(out) * mad + med
 
