@@ -89,8 +89,8 @@ def build_models(area: str = "SE3", data_dir: Path | str = "data",
 MAX_HORIZON = 7
 
 
-def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str = "data"
-                         ) -> tuple[pd.DataFrame, list[Model]]:
+def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str = "data",
+                         weather_variant: str | None = None) -> tuple[pd.DataFrame, list[Model]]:
     """LEAR + LightGBM issued ``horizon`` days ahead (direct strategy), plus benchmarks.
 
     Everything is aligned to what is known at 11:00 CET on the issue day D-h:
@@ -103,6 +103,10 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
       * hydro reservoir levels as known on D-h, nuclear outages as announced
         before 11:00 on D-h;
       * calendar of D.
+
+    ``weather_variant`` (day-ahead only) swaps every weather input for a shadow
+    variant from ``weather_runs.shadow_weather`` ("ecmwf_fresh" or
+    "blend_fresh"); the model names get the variant as suffix.
     """
     from .models import MeanLastWeek, NaiveDayBefore, NaiveWeekBefore
 
@@ -115,6 +119,12 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     ahead = (pd.Timestamp.now() + pd.Timedelta(days=MAX_HORIZON + 1)).strftime("%Y-%m-%d")
     lead = min(h + 1, 7)
     weather = load_weather(WEATHER_START, ahead, data_dir, lead=lead)
+    res_pts = None
+    if weather_variant is not None:
+        if h != 1:
+            raise ValueError("shadow weather variants exist for the day-ahead model only")
+        from .weather_runs import shadow_weather
+        weather, res_pts = shadow_weather(data_dir, weather_variant)
     ent = load_entsoe("2023-01-01", ahead, data_dir)
     prices_full = {**neighbours, **ent["prices"]}
     hourly = dict(weather)
@@ -125,7 +135,8 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
         # only exists for D+1, so day-ahead only.
         from .renewables import START as RES_START, build_res_features, download_entsoe_res
         download_entsoe_res(RES_START, ahead, data_dir, tso=False)  # no-op once cached
-        res, _ = build_res_features(pd.date_range(WEATHER_START, end, freq="D"), data_dir)
+        res, _ = build_res_features(pd.date_range(WEATHER_START, end, freq="D"), data_dir,
+                                    weather=res_pts)
         hourly.update(res)
 
     days = calendar.index
@@ -139,10 +150,11 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     for name, mat in nuclear_outage_features(umm, days[days >= umm_start], lead_days=h).items():
         daily[name] = mat.mean(axis=1).reindex(days)
 
+    tag = f"_{weather_variant}" if weather_variant else ""
     lear = LEAR(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
-                name=f"lear_h{h}", horizon=h)
+                name=f"lear_h{h}{tag}", horizon=h)
     gbm = GBM(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
-              name=f"gbm_h{h}", horizon=h)
+              name=f"gbm_h{h}{tag}", horizon=h)
     naive_last, naive_week, mean7 = NaiveDayBefore(), NaiveWeekBefore(), MeanLastWeek()
     naive_last.name, naive_week.name, mean7.name = "naive_last_known", "naive_same_weekday", "mean_last_7_known"
     return m, [naive_last, naive_week, mean7, lear, gbm]
