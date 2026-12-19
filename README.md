@@ -21,7 +21,7 @@ that were public before gate closure (12:00 CET on D-1). Models are re-estimated
 
 | Model | Validation MAE<br>2024-12-15 – 2025-12-14 | Test MAE<br>2025-12-15 – 2026-12-14 | Test rMAE |
 |---|---|---|---|
-| **Ensemble, all inputs + own wind/solar forecasts and German residual load (live since 2026-12-19)** | n/a¹ | **17.4** | **0.52** |
+| **Ensemble, all inputs + own wind/solar forecasts and German residual load (live model)** | n/a¹ | **17.4** | **0.52** |
 | *Oracle, not a valid forecast: same, with TSO wind/solar forecasts published after gate closure* | n/a | *16.9* | *0.50* |
 | Ensemble, all inputs, nuclear as UMM outages known at gate closure | n/a¹ | 18.3 | 0.54 |
 | Ensemble, all inputs, UMM outages *and* realised nuclear D-2 | n/a¹ | 18.4 | 0.54 |
@@ -284,7 +284,7 @@ published auction prices to the dashboard.
 * `live/dashboard.html`, published at **https://antevgre.github.io/Elprisprognos/**: tomorrow's forecast
   with intervals, the next 7 days, the last 14 days against outcomes, and the live scoreboard (MAE against three benchmarks, pinball loss, interval coverage) per
   horizon next to the backtest.
-* Since 2026-12-19 the day-ahead model also uses our wind/solar forecasts and German residual
+* From December 2026 the day-ahead model also uses our wind/solar forecasts and German residual
   load. Its quantiles still calibrate on the stored errors of the previous model until the
   182-day window has refilled (about June 2027), so the day-ahead bands are slightly
   conservative until then.
