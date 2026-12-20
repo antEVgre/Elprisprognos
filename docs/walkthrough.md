@@ -377,6 +377,7 @@ Resultat på teståret: ensemble 17,39 → 17,41 (p = 0,86), och på validerings
 
 * **Signalen är långsam.** Minskningen i snitt 2 ändras med mer än 100 MW från en dag till nästa på bara 7 % av dagarna. De flesta meddelanden är månadslånga driftsäkerhetsbegränsningar, och ett tillstånd som består finns redan i gårdagens priser i SE3 och grannområdena.
 * **Dagar med begränsning är svårare, men inte på grund av begränsningen.** Felet är 19,7 de dagar snitt 2 är begränsat och 13,6 de övriga, lika stort med och utan de nya variablerna. Begränsningarna markerar ansträngda perioder snarare än förklarar felen inom dem.
+* **En vecka fram blir det sämre** (33,74 → 35,00, p < 0,001, utforskande). Meddelandena finns så långt i förväg, men modellen har bara gamla priser att luta sig mot och 96 nya kolumner att skatta, och de långa begränsningarna samvarierar med prisnivån i träningsfönstret på sätt som inte håller året efter. Mer data är inte alltid bättre: varje variabel kostar skattningsosäkerhet.
 * **Under flow-based är ett NTC-liknande tal en grov approximation.** Vilket element som binder en viss timme beror på hela den nordiska dispatchen. Det direkta måttet är flow-based-domänen själv, till exempel SE3:s största möjliga import och export (max net position) från JAO. Det är nästa naturliga test, helst framåt i tiden som skuggmodell.
 
 ### Den gemensamma lärdomen

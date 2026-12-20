@@ -344,12 +344,15 @@ Each model is re-run with and without the four series on the same data.
 | **Test: day-ahead ensemble (production)** | **17.39** (−5.7) | 17.41 (−6.3) | 0.86 |
 | Test: day-ahead LEAR | **18.53** (−4.5) | 18.58 (−5.9) | 0.62 |
 | Test: day-ahead LightGBM | 18.86 (−7.0) | **18.67** (−6.7) | 0.20 |
-H7_ROWS
+| *Exploratory, 7 days ahead: ensemble* | **33.74** (−17.2) | 35.00 (−20.1) | < 0.001 (worse) |
+| *7 days ahead: LEAR* | **33.22** (−14.8) | 34.49 (−19.6) | 0.001 (worse) |
+| *7 days ahead: LightGBM* | **36.33** (−19.6) | 37.04 (−20.7) | 0.03 (worse) |
 | *Test ensemble, 5 % highest-price hours (438 h, mean 245 EUR/MWh)* | 52.7 (−44.9) | 51.8 (−44.7) | – |
 
 * **Production is unchanged.** The ensemble is flat (17.39 → 17.41, p = 0.86), and the
   validation year shows no significant gain either. The spike hours, which this was meant to fix,
-  improve by under 2 % and their bias does not move.
+  improve by under 2 % and their bias does not move. (The test year has now been used for about
+  twelve comparisons, so a small gain here would have needed live confirmation anyway.)
 * **Why it does not help: the signal is slow.** The announced SE2→SE3 reduction changes by more
   than 100 MW from one day to the next on only 7 % of test-year days, and within a day on 5 %.
   Most messages are long "operational security" reductions that run for months. A state that
@@ -365,6 +368,12 @@ H7_ROWS
   Nordic dispatch; an NTC-style "5,700 MW" on one corridor is only an approximation of what the
   auction actually allows. LightGBM, which can use the inputs non-linearly, gains a little
   (18.86 → 18.67, p = 0.20); LEAR, which must use them linearly, loses a little.
+* **A week ahead it hurts** (ensemble 33.74 → 35.00, p < 0.001; worse for both members and in
+  spike hours). Outage messages are known that far ahead, so the information is there, but the
+  week-ahead models have only old prices to anchor on and 96 extra hourly columns to fit; the
+  long reductions correlate with price levels in the training window (e.g. summer maintenance)
+  in ways that do not carry over. The bias grows from −17 to −20, i.e. the inputs push the level
+  the wrong way. Exploratory, no decision attached, and the multi-day models are unchanged.
 * **What would target the spikes better:** the flow-based parameters themselves (JAO's max net
   positions for SE3, published each morning before gate closure). With history only from
   October 2024 they need either a shorter training window or a model that tolerates missing
