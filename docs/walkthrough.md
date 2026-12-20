@@ -365,6 +365,20 @@ Vädret vi använder är minst 48 timmar gammalt. Den färskaste körning en han
 
 Nästa steg testas därför framåt i tiden i stället för på teståret: två skuggmodeller (ECMWF ensam och en blandning av fem modellers färska körningar) körs varje morgon bredvid livemodellen och poängsätts mot den på dashboarden. Regeln är bestämd i förväg: minst 90 dagar och p < 0,05 innan något byts. Det är så en desk testar en ny datakälla: parallellt, i skarpt läge, utan att röra det som handlas på.
 
+### Varför överföringsavbrott inte gav något (PR #16)
+
+SE3 är ett transitområde. Priset avgörs av hur mycket billig vattenkraft som kan komma söderut genom **snitt 2** (SE2→SE3, cirka 7 GW) och hur mycket SE3 och SE4 kan exportera till kontinenten. Är snittet norrut begränsat kopplas SE3 loss från de billiga områdena; är kablarna söderut begränsade kopplas SE3 loss från Tyskland. Båda ger pristoppar (eller uteblivna toppar) som en modell utan kapacitetsdata inte kan se.
+
+**Flow-based.** Sedan 30 oktober 2024 använder Norden **flödesbaserad marknadskoppling**. I stället för en kapacitet per gräns (NTC) får auktionen en mängd villkor på kritiska nätelement: hur mycket varje elområdes nettoposition belastar ett element (PTDF) och hur mycket marginal elementet har kvar (RAM). Auktionen väljer sedan de nettopositioner som maximerar välfärden inom de villkoren. Följden för oss: de nordiska NTC-värdena finns inte längre på ENTSO-E, och flow-based-parametrarna (JAO publicerar dem varje morgon före budstoppet) har bara historik från go-live, mindre än halva vårt träningsfönster.
+
+Det som finns för hela perioden är TSO:ernas **REMIT-meddelanden om nätavbrott** (A78): Svenska kraftnät anger kvarvarande kapacitet per riktning, till exempel "SE2→SE3 5 700 MW 19 april–17 september 2025", ofta veckor i förväg. `transmission.py` hämtar hela revisionshistoriken (3 156 meddelanden, cirka 18 000 revisioner) och använder för leveransdag D bara den senaste revisionen före 11:00 på D-1, precis som för kärnkraften. Fyra timserier: minskning i snitt 2, annan import till SE3, export från SE3 och SE4:s kablar till kontinenten.
+
+Resultat på teståret: ensemble 17,39 → 17,41 (p = 0,86), och på valideringsåret ingen signifikant vinst. De 5 % dyraste timmarna förbättras under 2 % och biaset där rör sig inte. Livemodellen ändras inte. Varför:
+
+* **Signalen är långsam.** Minskningen i snitt 2 ändras med mer än 100 MW från en dag till nästa på bara 7 % av dagarna. De flesta meddelanden är månadslånga driftsäkerhetsbegränsningar, och ett tillstånd som består finns redan i gårdagens priser i SE3 och grannområdena.
+* **Dagar med begränsning är svårare, men inte på grund av begränsningen.** Felet är 19,7 de dagar snitt 2 är begränsat och 13,6 de övriga, lika stort med och utan de nya variablerna. Begränsningarna markerar ansträngda perioder snarare än förklarar felen inom dem.
+* **Under flow-based är ett NTC-liknande tal en grov approximation.** Vilket element som binder en viss timme beror på hela den nordiska dispatchen. Det direkta måttet är flow-based-domänen själv, till exempel SE3:s största möjliga import och export (max net position) från JAO. Det är nästa naturliga test, helst framåt i tiden som skuggmodell.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.
