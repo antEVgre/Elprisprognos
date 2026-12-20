@@ -365,11 +365,25 @@ Vädret vi använder är minst 48 timmar gammalt. Den färskaste körning en han
 
 Nästa steg testas därför framåt i tiden i stället för på teståret: två skuggmodeller (ECMWF ensam och en blandning av fem modellers färska körningar) körs varje morgon bredvid livemodellen och poängsätts mot den på dashboarden. Regeln är bestämd i förväg: minst 90 dagar och p < 0,05 innan något byts. Det är så en desk testar en ny datakälla: parallellt, i skarpt läge, utan att röra det som handlas på.
 
+### Varför vattenbalansen inte gick live (PR #15)
+
+**Vattenbalans** är branschens mått på hur mycket energi som finns lagrad som vatten i magasin, snö och mark, jämfört med vad som är normalt för årstiden, i TWh. Den styr vattenvärdet och därmed den nordiska prisnivån: våren 2025 låg Norge och Sverige 20 TWh över normalt och SE3 kostade 46 EUR/MWh i snitt det året; hösten 2026 låg de 10 TWh under och priset 80. Månadspriset och avvikelsen korrelerar med −0,42 sedan 2018 (`reports/hydro_balance.png`).
+
+Modellen hade redan magasinsfyllnaden, men som rå nivå. En rå nivå blandar säsong (magasinen är alltid låga i april) med avvikelse, och bara avvikelsen säger något som kalendern inte redan säger. `hydro.py` räknar därför fyllnad minus snittet för samma vecka *tidigare år* (inte senare år, då hade framtida magasin format "normalen") plus förändringen över fyra veckor. Samma 17 dagars publiceringsmarginal som förut.
+
+Resultat: dagen-före-ensemblen 17,39 → 17,26 (p = 0,22), alltså ingen signifikant vinst, och på valideringsåret blev LEAR något sämre (17,26 → 17,64, p = 0,04). Livemodellen ändras inte. Tre lärdomar:
+
+* **Linjära modeller extrapolerar.** Överskottet 2025 låg långt utanför de två år LEAR tränats på, och en linjär koefficient för det rakt in i priset. LightGBM, som bara kan säga "blötare än allt jag sett", blev signifikant bättre (18,86 → 18,43, p = 0,013). Det är en konkret illustration av avsnitt 4.3 åt andra hållet: trädens oförmåga att extrapolera är ibland en fördel.
+* **"Nivåfelet" är mest spikar.** Biaset krymper lite (−5,7 → −4,9), men 62 % av det kommer från de 5 % timmar där vi underskattar mest. Dessutom är en del inbyggt: modellerna träffar ungefär medianen (asinh-skala, L1), och när priset är högerskevt blir medelfelet negativt även för en perfekt medianprognos. Det som återstår sitter i Q4 2026 när systemet var ansträngt, och där hjälper ett långsamt tillstånd inte.
+* **Horisonten avgör.** En vecka fram hjälper vattenbalansen mer (33,74 → 32,98, p = 0,036, utforskande): där finns inget "gårdagens pris" som redan bär vattenläget. Det bekräftar lärdomen nedan från andra hållet.
+
+Nästa steg mot spikarna är överföringskapacitet (hur mycket som kan importeras till SE3 en viss timme), och mot nivån terminspriserna.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.
 
-Det omvända gäller längre horisonter. För en prognos en månad eller ett kvartal fram är gas, magasin och planerade revisioner centrala, eftersom det inte finns någon "gårdagens pris" för den perioden.
+Det omvända gäller längre horisonter. För en prognos en månad eller ett kvartal fram är gas, magasin och planerade revisioner centrala, eftersom det inte finns någon "gårdagens pris" för den perioden. Vattenbalansen visar det i liten skala: ingen mätbar vinst dag 1, men −2,2 % sju dagar fram.
 
 ---
 
