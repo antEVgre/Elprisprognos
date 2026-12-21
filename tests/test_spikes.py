@@ -9,8 +9,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from elprisprognos.spikes import (LogisticClassifier, implied_probability, spike_features,  # noqa: E402
-                                  spike_threshold, walk_forward)
+from elprisprognos.live import gate_closure  # noqa: E402
+from elprisprognos.live_eval import spike_board  # noqa: E402
+from elprisprognos.spikes import (LogisticClassifier, corrected_point, implied_probability,  # noqa: E402
+                                  spike_features, spike_threshold, walk_forward)
 
 
 @pytest.fixture
@@ -72,3 +74,40 @@ def test_implied_probability_rises_with_the_forecast(world):
     higher.loc[d] += 60
     assert (implied_probability(price, higher, thr).loc[d] >= p).all()
     assert p.between(0, 1, inclusive="neither").all()
+
+
+def test_correction_never_lowers_the_forecast():
+    point, p = pd.Series([50.0, 200.0]), pd.Series([0.5, 0.9])
+    assert corrected_point(point, p, pd.Series([150.0, 150.0])).tolist() == [100.0, 200.0]
+
+
+def test_live_board_counts_only_forecasts_made_before_gate_closure(tmp_path):
+    days = pd.date_range("2027-01-01", periods=2)
+    m = pd.DataFrame(100.0, index=days, columns=range(24))
+    s = pd.DataFrame({"delivery_day": np.repeat(days, 24), "hour": np.tile(np.arange(24), 2),
+                      "threshold": 90.0, "p_implied": 0.5, "p_spike": 0.8, "source": "live"})
+    # the second day's forecast was finished after gate closure and must not count
+    s["issued_at"] = [gate_closure(d) + pd.Timedelta(hours=-1 if d == days[0] else 1) for d in s.delivery_day]
+    s.to_parquet(tmp_path / "spikes.parquet")
+    b = spike_board(tmp_path, m)
+    assert b["days"] == 1 and b["spike_hours"] == 24
+    assert b["brier"] == pytest.approx(0.04) and b["brier_implied"] == pytest.approx(0.25)
+
+
+def test_late_run_never_replaces_a_live_spike_forecast(tmp_path, monkeypatch, world):
+    from types import SimpleNamespace
+
+    from elprisprognos import live, spikes
+    issue, day = pd.Timestamp("2026-12-20"), pd.Timestamp("2026-12-21")
+    stub = [SimpleNamespace(name=n, hourly_exog={}, daily_exog=None, price_exog={}) for n in ("lear_h1", "gbm_h1")]
+    monkeypatch.setattr(live, "build_horizon_models", lambda *a: (world[1], stub))
+    monkeypatch.setattr(live, "update_members", lambda *a: {})
+    idx = pd.MultiIndex.from_product([[day], range(24)])
+    value = {"p": 0.1}
+    monkeypatch.setattr(spikes, "spike_forecast", lambda *a, **k: pd.DataFrame(
+        {"threshold": 100.0, "p_implied": 0.1, "p_spike": value["p"]}, index=idx))
+    live.spike_risk(issue, tmp_path, tmp_path, now=gate_closure(day) - pd.Timedelta(hours=1))
+    value["p"] = 0.9
+    live.spike_risk(issue, tmp_path, tmp_path, now=gate_closure(day) + pd.Timedelta(hours=1))
+    stored = pd.read_parquet(tmp_path / "spikes.parquet")
+    assert len(stored) == 24 and (stored.p_spike == 0.1).all() and (stored.source == "live").all()

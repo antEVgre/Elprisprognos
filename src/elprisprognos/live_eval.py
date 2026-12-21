@@ -207,3 +207,24 @@ def shadow_board(live_dir: Path, m: pd.DataFrame) -> pd.DataFrame:
     pd.concat(daily).rename(columns={"err": "mae", "err_prod": "mae_production"}) \
         .to_csv(Path(live_dir) / "shadow_scores.csv", index=False, float_format="%.3f")
     return pd.DataFrame(rows)
+
+
+def spike_board(live_dir: Path, m: pd.DataFrame) -> dict | None:
+    """Live score of the spike probabilities against the probability implied by the
+    price forecast: Brier score over settled hours issued before gate closure."""
+    from .spikes import brier, dm_daily
+    path = Path(live_dir) / "spikes.parquet"
+    if not path.exists():
+        return None
+    s = pd.read_parquet(path)
+    s = s[(s.source == "live") & (s.issued_at < [gate_closure(d) for d in s.delivery_day])
+          & s.delivery_day.isin(m.index)]
+    if s.empty:
+        return None
+    y = pd.Series([m.at[k] for k in zip(s.delivery_day, s.hour)], index=s.index) > s.threshold
+    s = s.assign(y=y.astype(float)).set_index(["delivery_day", "hour"])
+    a, b = brier(s.p_spike, s.y), brier(s.p_implied, s.y)
+    days = s.index.get_level_values(0).nunique()
+    return {"days": days, "spike_hours": int(s.y.sum()), "expected": float(s.p_spike.sum()),
+            "brier": a.mean(), "brier_implied": b.mean(),
+            "dm_p": dm_daily(a, b)[1] if days >= MIN_DAYS_DM else np.nan}

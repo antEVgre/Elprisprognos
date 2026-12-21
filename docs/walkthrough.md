@@ -396,6 +396,19 @@ Resultat på teståret: ensemble 17,39 → 17,41 (p = 0,86), och på validerings
 
 **Uppföljning: flow-based-domänen själv.** JAO publicerar varje morgon SE3:s största möjliga import och export (min/max net position) för varje timme, i snitt −12 till +15 GW. Vi tog bara rader som ändrats före 11:00 dagen före. Resultat: ensemblen blev *sämre*, 17,39 → 17,82 (p = 0,015). En kontrollmodell visar att nästan hela försämringen beror på att LEAR bara kan träna på dagarna efter go-live i oktober 2024 (17,39 → 17,77), inte på variablerna (17,77 → 17,82, p = 0,71). Lärdomen: en kapacitetsgräns säger hur långt SE3 *kan* gå, inte var auktionen hamnar. Vår tolkning (inte testad): gränsen binder sällan, och när den gör det syns trängseln ofta redan i gårdagens priser. Det spikarna kräver är en modell för när systemet är ansträngt (lite vind, hög last, begränsad import samtidigt), inte ännu en variabel i medelvärdesmodellen.
 
+### Varför pristopparna fick en egen modell (`spikes.py`)
+
+Fyra försök med nya variabler hjälpte inte de dyraste timmarna. Därför bytte vi fråga: inte "vad blir priset?" utan "**blir den här timmen en pristopp?**". En pristopp är en timme som kostar mer än 95 % av timmarna de senaste 90 dagarna. Gränsen är känd före budstoppet och följer prisnivån.
+
+**Jämförelsen är det viktiga.** Prisprognosen säger redan något om risken: lägg dess egna fel från de senaste 182 dagarna på morgondagens prognos och räkna hur ofta priset hamnar över gränsen. En toppmodell är bara värd något om den slår det. Måttet är **Brier**, medelvärdet av (sannolikhet − utfall)², där lägre är bättre. Det belönar den som anger ärliga sannolikheter.
+
+Modellen är snittet av tre sannolikheter: prisprognosens egen, LightGBM på knapphet (last, vind, sol, tysk residuallast och hur mycket de *ändrats sedan i går*) och en liten logistisk regression. Varianten valdes på valideringsåret, och reglerna committades före testkörningen.
+
+* **Sannolikheten klarade regeln:** Brier 0,0399 → 0,0376 (p = 0,023). Larm över 50 % stämde i 74 % av fallen och fångade 56 % av topptimmarna. Risken visas därför på dashboarden.
+* **Den justerade prisprognosen klarade den inte:** 17,39 → 17,16 (p = 0,24), trots p = 0,02 på valideringsåret. Topptimmarna blir bättre men alla andra timmar lite sämre. Prisprognosen är oförändrad.
+
+Varför kan sannolikheten vara bättre utan att prisprognosen blir det? MAE belönar *medianen*. Är risken för en topp 30 % ligger medianen fortfarande i det normala läget, och då är rätt punktprognos nästan densamma som förut. Informationen om risken finns i fördelningens svans och syns inte i en enda siffra. För en batteriägare eller en handlare är det ändå den som avgör om man ska spara energi till kl. 17.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.

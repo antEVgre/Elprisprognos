@@ -142,7 +142,63 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
     live_dir.mkdir(parents=True, exist_ok=True)
     out.to_parquet(path, index=False)
     if 1 in horizons:
+        _try("spike risk", spike_risk, issue_day, data_dir, live_dir, now)
         _try("shadow forecasts", shadow_forecast, issue_day, data_dir, live_dir, now)
+    return new
+
+
+def update_members(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, m: pd.DataFrame,
+                   members: list) -> dict[str, pd.DataFrame]:
+    """Out-of-sample day-ahead forecasts of LEAR and LightGBM up to tomorrow, one
+    (day x hour) matrix each: the spike model learns from their past errors.
+
+    Starts from the back-tested history in ``seed/spike_members.parquet`` and keeps
+    the days after it in ``live/members.parquet``. Missing days (at most 30) are
+    forecast now from the prices known at the time, so a skipped run heals itself."""
+    seed = pd.read_parquet(Path(__file__).resolve().parents[2] / "seed" / "spike_members.parquet")
+    path = live_dir / "members.parquet"
+    tomorrow = issue_day + pd.Timedelta(days=1)
+    own = pd.read_parquet(path) if path.exists() else seed.iloc[:0]
+    own = own[own.delivery_day < tomorrow]         # tomorrow is always forecast afresh
+    first = max(seed.delivery_day.max() + pd.Timedelta(days=1), tomorrow - pd.Timedelta(days=29))
+    todo = pd.date_range(first, tomorrow).difference(pd.DatetimeIndex(own.delivery_day.unique()))
+    new = [pd.DataFrame({"delivery_day": day, "hour": np.arange(24),
+                         **{mod.name.removesuffix("_h1"):
+                            mod.predict(m.loc[:day - pd.Timedelta(days=1)], day) for mod in members}})
+           for day in todo]
+    own = pd.concat([own, *new], ignore_index=True).sort_values(["delivery_day", "hour"])
+    own.to_parquet(path, index=False)
+    both = pd.concat([seed, own], ignore_index=True)
+    return {k: both.pivot(index="delivery_day", columns="hour", values=k).astype(float)
+            for k in ("lear", "gbm")}
+
+
+def spike_risk(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
+               now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Tomorrow's probability of a price spike per hour (``spikes.py``), stored in
+    ``live/spikes.parquet`` with the same issue-time rules as the live store. It is
+    published next to the price forecast and never changes it."""
+    from .spikes import spike_forecast
+    day = issue_day + pd.Timedelta(days=1)
+    m, models = build_horizon_models(1, "SE3", data_dir)
+    lear, gbm = (next(x for x in models if x.name == n) for n in ("lear_h1", "gbm_h1"))
+    m = m.loc[:issue_day]
+    members = update_members(issue_day, data_dir, live_dir, m, [lear, gbm])
+    r = spike_forecast(m, gbm.hourly_exog, gbm.daily_exog, gbm.price_exog, members, day, day, n_jobs=1)
+    new = r[["threshold", "p_implied", "p_spike"]].reset_index(names=["delivery_day", "hour"])
+    done = pd.Timestamp.now(tz="UTC") if now is None else now
+    new["issued_at"] = done
+    new["source"] = "live" if done < gate_closure(day) else "backfill"
+    path = live_dir / "spikes.parquet"
+    if path.exists():
+        store = pd.read_parquet(path)
+        old = store[store.delivery_day == day]
+        if (old.source == "live").any() and new.source.iloc[0] != "live":
+            return old                              # a late run never replaces a live one
+        new_store = pd.concat([store[store.delivery_day != day], new], ignore_index=True)
+    else:
+        new_store = new
+    new_store.sort_values(["delivery_day", "hour"]).to_parquet(path, index=False)
     return new
 
 
