@@ -307,7 +307,7 @@ gate closure. Two daily columns were added to each model, nothing else changed: 
   known close), and month-end jumps when the front-month contract rolls (e.g. +37 % on
   2019-09-30). A day-ahead gas price would be the cleaner signal but has no free history.
 
-### Hydro balance instead of raw reservoir levels: not significant, not live
+### Hydro balance instead of raw reservoir levels: not for day-ahead, live for days 2–7
 
 About half of Nordic generation is hydro, and reservoir water is offered at its **water value**:
 the expected future price a producer gives up by using the water now. When reservoirs are fuller
@@ -373,9 +373,8 @@ model is re-run with raw levels and with the hydro balance on the same data, not
   model misses is when the system gets tight.
 * **A week ahead the hydro balance helps more** (ensemble 33.74 → 32.98, −2.2 %, p = 0.036; bias
   −17.2 → −14.2), as expected: the further ahead, the older the newest known price and the more a
-  slow state variable has to say about the level. This was exploratory and the rule says horizons
-  2–7 change only after their own test, so the multi-day models are unchanged for now; testing
-  horizons 2–7 together, with the rule fixed in advance, is the natural follow-up.
+  slow state variable has to say about the level. This was exploratory, so horizons 2–7 got
+  their own pre-registered test (*Hydro balance in the 2–7 day models*, below), which they passed.
 * **What this suggests next:** spikes are driven by scarcity in specific hours, mostly when
   imports into SE3 are capped, so transmission capacity (flow-based domain, NTCs, SE2→SE3
   outages) targets the actual error better than more slow-moving fundamentals. For the level, the
@@ -548,12 +547,55 @@ the dashboard and scores it against the implied probability. The members' own ou
 which the model learns from, start in `seed/spike_members.parquet` and continue in
 `live/members.parquet`.
 
+### Hydro balance in the 2–7 day models: −1.9 %, live
+
+The 7-day result above was exploratory, so the multi-day models got their own test. Design and
+decision rule fixed and committed before the run
+([`scripts/run_hydro_horizons.py`](scripts/run_hydro_horizons.py)): for each horizon 2–6, the live
+direct model with raw reservoir levels against the same model with the hydro balance, re-run side
+by side. **One** pooled Diebold-Mariano test over the five horizons (daily loss differentials
+averaged over h = 2..6, Newey-West), so there is one decision and no multiple-testing problem.
+Day 7 was left out because its result had already been seen. Rule: horizons 2–7 switch together
+if the pooled test favours the hydro ensemble with p < 0.05 and no single horizon is significantly
+worse.
+
+| Days ahead | Ensemble, raw levels (bias) | **Ensemble, hydro balance** (bias) | DM p | LEAR raw → hydro | LightGBM raw → hydro |
+|---|---|---|---|---|---|
+| 2 | 24.30 (−9.9) | **24.08** (−8.7) | 0.15 | 25.40 → 25.39 | 25.57 → 25.34 |
+| 3 | 26.71 (−12.3) | **26.33** (−10.7) | 0.052 | 28.02 → 27.81 | 27.54 → 27.22 |
+| 4 | 29.22 (−14.2) | **28.77** (−12.2) | 0.053 | 30.11 → 29.86 | 30.56 → 30.04 |
+| 5 | 31.89 (−15.9) | **31.20** (−13.3) | 0.029 | 32.20 → 32.32 | 33.61 → 32.51 |
+| 6 | 33.54 (−17.0) | **32.88** (−14.5) | 0.052 | 32.98 → 32.92 | 36.20 → 35.06 |
+| **Pooled 2–6** | | | **0.018** | p = 0.66 | p = 0.022 |
+| *7 (seen before, not in the test)* | *33.74 (−17.2)* | ***32.98*** *(−14.2)* | *0.036* | 33.22 → 33.20 | 36.33 → 34.54 |
+
+* **The rule is met, so days 2–7 now use the hydro balance** (the default of
+  [`build_horizon_models`](src/elprisprognos/pipeline.py) for h ≥ 2); day-ahead keeps raw levels.
+  Every horizon improves, by 0.9 % on day 2 growing to 2.3 % on day 7, and the level bias shrinks
+  by 1.2 to 3 EUR/MWh. No single horizon passes p < 0.05 on its own except day 5, which is why the
+  pooled test was chosen in advance: five consistent small gains are stronger evidence together.
+* **The gain grows with the horizon**, which is what the water-value story predicts: the further
+  ahead, the older the newest known price and the more a slow state variable has to add about the
+  level. On day 1 yesterday's price already carries it.
+* **It comes from LightGBM** (pooled p = 0.022); LEAR is unchanged (p = 0.66). Same pattern as
+  day-ahead: trees use "wetter or drier than anything in the window" safely, a linear coefficient
+  extrapolates it.
+* The table *Forecasts 2–7 days ahead* below is the original run with raw levels; the column
+  *Ensemble, hydro balance* here is what the live models now do. The quantiles calibrate on each
+  horizon's stored forecasts of the last 182 days, which were made with raw levels; their errors are
+  about 2 % larger, so the intervals are marginally conservative until the window has refilled
+  (half a year).
+* The 2015–2022 reservoir history is static and kept in `seed/` (17 kB), so the daily run needs no
+  extra download.
+* The test year has now been used for about fourteen comparisons. The live scores per horizon on
+  the dashboard are the real check.
+
 ## Forecasts 2–7 days ahead
 
 Day-ahead is what the auction needs, but a trader or a battery operator also plans the rest of
 the week. Days 2–7 use **direct models**: a separate LEAR and LightGBM for each horizon h,
 trained on what is known on the issue day D-h (prices up to D-h, weather forecasts issued
-h + 1 days before delivery, reservoir levels and nuclear UMMs as known on D-h; the TSO load
+h + 1 days before delivery, reservoir levels (since PR 18: the hydro balance) and nuclear UMMs as known on D-h; the TSO load
 forecast only exists for tomorrow and is left out). Iterating the day-ahead model on its own
 forecasts was rejected: errors compound and the weather inputs it was trained on do not exist
 that far ahead. Specification fixed before running, evaluated once on the test year:
@@ -716,7 +758,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | Energinet Energi Data Service (`api.energidataservice.dk`) | SE3 day-ahead prices: `Elspotprices` (hourly, to 2025-09-30) + `DayAheadPrices` (15-min, from 2025-10-01) | no |
 | elprisetjustnu.se | cross-check (identical values on spot checks) | no |
 | ENTSO-E Transparency Platform (`entsoe-py`) | SE3 day-ahead load forecast, nuclear output (SE3, FI), reservoir filling (SE, NO), D-1 prices SE2/NO1/FI | yes (free) |
-| ENTSO-E reservoir filling 2015–2022 (`entsoe_reservoir_hist_*`, downloaded once) | normals for the hydro balance (hydro experiment) | same key |
+| ENTSO-E reservoir filling 2015–2022 (`entsoe_reservoir_hist_*`, downloaded once) | normals for the hydro balance (live models for days 2–7); static copy in `seed/` | same key |
 | ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
 | JAO Nordic publication tool (`publicationtool.jao.eu`), `maxNetPos` | flow-based min/max net positions per zone, hourly, with last-modified time (experiment only) | no |
 | ENTSO-E unavailability of transmission infrastructure (A78) | transmission outage UMMs on SE3's borders and SE4's interconnectors, full revision history (experiment only) | same key |
@@ -770,6 +812,7 @@ scripts/run_res_experiment.py  wind/solar + German residual load: with vs withou
 scripts/run_fresh_weather_experiment.py  fresher weather run vs production
 scripts/run_windows_experiment.py  LEAR averaged over several calibration windows
 scripts/run_hydro_experiment.py  hydro balance vs raw reservoir levels, DM tests
+scripts/run_hydro_horizons.py  hydro balance in the 2–7 day models, pooled DM test
 scripts/plot_hydro.py          hydro balance vs SE3 price figure
 scripts/run_transmission_experiment.py  transmission outages: with vs without, DM tests
 scripts/run_flowbased_experiment.py  flow-based net positions: with vs without vs short-window control
@@ -809,7 +852,7 @@ tests/                         leakage and DST tests
 * Reservoir filling is used with a conservative 17-day delay after week start (the
   regulation allows publication on the third working day after the week).
 * The hydro balance covers reservoirs only, not snow or ground water, and the "normal" rests on
-  8–11 earlier years, so it is noisy for single weeks. The model still uses raw reservoir levels.
+  8–11 earlier years, so it is noisy for single weeks. Day-ahead still uses raw reservoir levels, days 2–7 the hydro balance.
 * No CO2 (EUA) price: no free source with daily history was found; its effect enters only
   through the German price. Gas (TTF, from Yahoo Finance) was tested and gave no gain on top of
   the neighbour prices (see *Gas price*).
