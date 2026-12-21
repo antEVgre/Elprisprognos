@@ -1,0 +1,30 @@
+test-year hours without a JAO row known at the cutoff (filled from D-1): 3.03%
+
+== test h=1 ('2025-12-15', '2026-12-14') (2919s) ==
+                      MAE    RMSE   rMAE   bias
+model                                         
+ens_h1            17.391  25.259  0.539 -5.748
+ens_h1_short      17.774  25.585  0.551 -7.098
+ens_h1_fb         17.817  25.423  0.552 -7.175
+lear_h1           18.532  26.278  0.574 -4.478
+gbm_h1_fb         18.783  27.977  0.582 -7.091
+gbm_h1            18.864  28.120  0.584 -7.018
+lear_h1_short     19.051  26.463  0.590 -7.177
+lear_h1_fb        19.383  26.711  0.601 -7.260
+naive_last_known  32.277  45.581  1.000 -0.546
+ens_h1_fb        17.82 (bias -7.18) vs ens_h1           17.39 (bias -5.75)  DM +2.42  p 0.015
+lear_h1_fb       19.38 (bias -7.26) vs lear_h1          18.53 (bias -4.48)  DM +2.92  p 0.003
+gbm_h1_fb        18.78 (bias -7.09) vs gbm_h1           18.86 (bias -7.02)  DM -0.65  p 0.515
+lear_h1_fb       19.38 (bias -7.26) vs lear_h1_short    19.05 (bias -7.18)  DM +2.28  p 0.023
+lear_h1_short    19.05 (bias -7.18) vs lear_h1          18.53 (bias -4.48)  DM +2.09  p 0.036
+ens_h1_fb        17.82 (bias -7.18) vs ens_h1_short     17.77 (bias -7.10)  DM +0.38  p 0.705
+
+5 % highest-price hours:
+                  MAE   bias
+ens_h1         52.67 -44.94
+ens_h1_fb      52.71 -46.21
+lear_h1        50.18 -28.48
+lear_h1_fb     50.48 -29.52
+lear_h1_short  51.02 -33.04
+gbm_h1         65.70 -61.41
+gbm_h1_fb      65.28 -62.90

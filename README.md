@@ -374,11 +374,47 @@ Each model is re-run with and without the four series on the same data.
   long reductions correlate with price levels in the training window (e.g. summer maintenance)
   in ways that do not carry over. The bias grows from −17 to −20, i.e. the inputs push the level
   the wrong way. Exploratory, no decision attached, and the multi-day models are unchanged.
-* **What would target the spikes better:** the flow-based parameters themselves (JAO's max net
-  positions for SE3, published each morning before gate closure). With history only from
-  October 2024 they need either a shorter training window or a model that tolerates missing
-  inputs (LightGBM does), and they should be tested forward in time as a shadow model rather
-  than on the already much-used test year.
+* **What would target the spikes better:** the flow-based parameters themselves, tested below.
+
+#### Follow-up: the flow-based domain itself (JAO): worse, not live
+
+The direct capacity signal is the flow-based domain. JAO's Nordic publication tool gives, for every
+hour, the **min and max net position** of each zone: the largest import and export the domain
+allows that zone when all others adapt (for SE3 on average −12 GW to +15 GW, with a standard deviation
+of about 1.2–1.4 GW). [`flowbased.py`](src/elprisprognos/flowbased.py) downloads it from go-live
+(30 October 2024) and keeps a row only if JAO last modified it before 11:00 CET on D-1; the 3 % of
+test-year hours that were published or revised later get the same hour of the day before
+(`tests/test_flowbased.py`). Four hourly inputs: min and max net position of SE3 and SE4.
+
+There is no validation year (the history starts six weeks before it). Rule fixed before the run
+([`scripts/run_flowbased_experiment.py`](scripts/run_flowbased_experiment.py)): live only if the
+day-ahead ensemble beats production with DM p < 0.05. Because LEAR drops training days with
+missing inputs, the flow-based LEAR trains only on days after go-live (about 410 days at the start
+of the test year instead of 728); a control, `lear_h1_short`, is the production LEAR on exactly
+those days.
+
+| Test year, day-ahead, MAE (bias) | Production | Same, short window (control) | + flow-based | DM p vs production / vs control |
+|---|---|---|---|---|
+| **Ensemble** | **17.39** (−5.7) | 17.77 (−7.1) | 17.82 (−7.2) | 0.015 (worse) / 0.71 |
+| LEAR | **18.53** (−4.5) | 19.05 (−7.2) | 19.38 (−7.3) | 0.003 (worse) / 0.02 (worse) |
+| LightGBM | 18.86 (−7.0) | – | **18.78** (−7.1) | 0.52 |
+| *Ensemble, 5 % highest-price hours* | 52.7 (−44.9) | – | 52.7 (−46.2) | – |
+
+* **Production is unchanged.** The ensemble gets significantly worse, and the control shows why:
+  almost all of the loss is the shorter training window (17.39 → 17.77), not the new inputs
+  (17.77 → 17.82, p = 0.71). LightGBM, which keeps the full window and treats the pre-go-live
+  inputs as missing, is flat. The spike hours do not improve at all.
+* **Why a capacity bound does not predict the price.** Min/max net position says how far SE3
+  *could* go, not where the auction ends up. Our reading (not tested here): the bound binds in
+  few hours, a bound that does not bind carries no price information, and when it does bind,
+  the D-1 prices of SE3 and its neighbours often already show the congestion. A linear model
+  cannot tell binding from non-binding hours.
+* **What is left for the spikes.** Both capacity experiments point the same way: what the
+  day-ahead model misses is not *how much* SE3 can import but *whether the system is tight*, i.e.
+  the interaction of low wind, high load, nuclear availability and constrained imports in the
+  same hours. That calls for a target-specific model (e.g. a spike classifier or quantile
+  regression on the upper tail with interaction features) rather than one more input to the
+  mean model, and for fresher information on the day (the weather shadow test).
 
 ## Forecasts 2–7 days ahead
 
@@ -548,6 +584,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | elprisetjustnu.se | cross-check (identical values on spot checks) | no |
 | ENTSO-E Transparency Platform (`entsoe-py`) | SE3 day-ahead load forecast, nuclear output (SE3, FI), reservoir filling (SE, NO), D-1 prices SE2/NO1/FI | yes (free) |
 | ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
+| JAO Nordic publication tool (`publicationtool.jao.eu`), `maxNetPos` | flow-based min/max net positions per zone, hourly, with last-modified time (experiment only) | no |
 | ENTSO-E unavailability of transmission infrastructure (A78) | transmission outage UMMs on SE3's borders and SE4's interconnectors, full revision history (experiment only) | same key |
 | Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
 | ENTSO-E actual generation per type (A75), wind and solar forecasts (A69), load forecast (A65) | realised wind/solar in DE-LU, DK1, DK2, SE3, SE4 (to fit our weather → MW mapping), German load forecast; TSO forecasts only for comparison and the oracle | same key |
@@ -584,6 +621,7 @@ src/elprisprognos/weather.py   leakage-free weather forecasts (Open-Meteo)
 src/elprisprognos/entsoe_data.py  ENTSO-E fundamentals aligned to gate closure
 src/elprisprognos/outages.py   nuclear outage UMMs, point-in-time (revision history)
 src/elprisprognos/transmission.py transmission outage UMMs around SE3, point-in-time (experiment)
+src/elprisprognos/flowbased.py JAO Nordic flow-based min/max net positions, point-in-time (experiment)
 src/elprisprognos/probabilistic.py  quantile forecasts (empirical, asinh, QRA) + pinball/coverage
 src/elprisprognos/gas.py       TTF gas price aligned to gate closure (Yahoo Finance)
 src/elprisprognos/renewables.py own wind/solar forecasts, German residual load (point-in-time)
@@ -595,6 +633,7 @@ scripts/run_res_experiment.py  wind/solar + German residual load: with vs withou
 scripts/run_fresh_weather_experiment.py  fresher weather run vs production
 scripts/run_windows_experiment.py  LEAR averaged over several calibration windows
 scripts/run_transmission_experiment.py  transmission outages: with vs without, DM tests
+scripts/run_flowbased_experiment.py  flow-based net positions: with vs without vs short-window control
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)
@@ -620,7 +659,7 @@ tests/                         leakage and DST tests
   public within an hour; the one-hour margin before gate closure covers that.
 * Only nuclear outages are used in production. Transmission outage UMMs were tested and gave
   no gain (see *Transmission outages around SE3*); large hydro and CHP outages are not yet tried.
-  Under flow-based coupling the flow-based parameters (JAO) are the more direct capacity signal.
+  The flow-based min/max net positions from JAO were tested too and gave no gain either.
 * Outages enter linearly as a daily mean; an interaction with tightness (low wind, high
   load) might reveal effects that the linear model averages away.
 * The ENTSO-E load forecast is stored as currently published; if the TSO revised a
