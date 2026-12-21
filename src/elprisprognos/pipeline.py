@@ -91,6 +91,7 @@ MAX_HORIZON = 7
 
 def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str = "data",
                          weather_variant: str | None = None,
+                         reservoir: str = "raw",
                          transmission: bool = False) -> tuple[pd.DataFrame, list[Model]]:
     """LEAR + LightGBM issued ``horizon`` days ahead (direct strategy), plus benchmarks.
 
@@ -108,6 +109,11 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     ``weather_variant`` (day-ahead only) swaps every weather input for a shadow
     variant from ``weather_runs.shadow_weather`` ("ecmwf_fresh" or
     "blend_fresh"); the model names get the variant as suffix.
+
+    ``reservoir`` = "raw" uses the reservoir filling in TWh (production);
+    "hydro" replaces it by the hydro balance (deviation from the normal filling
+    for the time of year and its 4-week change, see ``hydro.py``); the model
+    names get the suffix "_hydro".
 
     ``transmission`` adds the announced transmission capacity reductions around
     SE3 (``transmission.py``, as known at 11:00 on D-h) as four hourly inputs;
@@ -147,10 +153,17 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
 
     days = calendar.index
     daily = calendar.copy()
-    res = ent["daily"][[c for c in ent["daily"] if c.startswith("reservoir")]]
-    # value usable for D = value known on D-h; the frame is already "known on D-1"
-    res = res.reindex(pd.date_range(res.index.min(), end, freq="D")).ffill()
-    daily = daily.join(res.shift(h - 1, freq="D").reindex(days))
+    if reservoir == "raw":
+        res = ent["daily"][[c for c in ent["daily"] if c.startswith("reservoir")]]
+        # value usable for D = value known on D-h; the frame is already "known on D-1"
+        res = res.reindex(pd.date_range(res.index.min(), end, freq="D")).ffill()
+        daily = daily.join(res.shift(h - 1, freq="D").reindex(days))
+    elif reservoir == "hydro":
+        from .hydro import download_reservoir_history, hydro_balance_features
+        download_reservoir_history(data_dir)  # no-op once cached
+        daily = daily.join(hydro_balance_features(days, data_dir, lead_days=h))
+    else:
+        raise ValueError(f"unknown reservoir variant {reservoir!r}")
     umm_start = "2022-10-01"
     umm = download_nuclear_umm(umm_start, pd.Timestamp.now().strftime("%Y-%m-%d"), data_dir)
     for name, mat in nuclear_outage_features(umm, days[days >= umm_start], lead_days=h).items():
@@ -163,8 +176,8 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
         hourly.update({k: v.reindex(days) for k, v in
                        transmission_features(tx, tx_days, lead_days=h).items()})
 
-    tag = f"_{weather_variant}" if weather_variant else ""
-    tag += "_tx" if transmission else ""
+    tag = (f"_{weather_variant}" if weather_variant else "") + \
+        ("_hydro" if reservoir == "hydro" else "") + ("_tx" if transmission else "")
     lear = LEAR(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
                 name=f"lear_h{h}{tag}", horizon=h)
     gbm = GBM(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,

@@ -307,6 +307,80 @@ gate closure. Two daily columns were added to each model, nothing else changed: 
   known close), and month-end jumps when the front-month contract rolls (e.g. +37 % on
   2019-09-30). A day-ahead gas price would be the cleaner signal but has no free history.
 
+### Hydro balance instead of raw reservoir levels: not significant, not live
+
+About half of Nordic generation is hydro, and reservoir water is offered at its **water value**:
+the expected future price a producer gives up by using the water now. When reservoirs are fuller
+than normal for the time of year, water values fall and with them the whole Nordic price level.
+Market analysts follow this as the **hydro balance**, the deviation from normal of the energy
+stored as reservoir water, snow and ground water. Our forecasts are on average too low
+(bias −5.7 EUR/MWh on the test year), so the hydro balance was the obvious candidate.
+
+The model already had the raw Swedish and Norwegian reservoir filling (TWh). A raw level mixes
+the seasonal cycle (reservoirs are always low in April and full in October) with the anomaly, and
+only the anomaly says something the calendar does not. [`hydro.py`](src/elprisprognos/hydro.py)
+therefore turns it into the hydro balance we can measure:
+
+* **Deviation from normal**, Sweden and Norway separately, TWh: filling minus the mean of the same
+  ISO week in *earlier* years only (ENTSO-E history from 2015, downloaded once; at least three
+  years before a normal is defined). Using all years would let 2026 reservoirs shape the "normal"
+  that a 2024 forecast sees.
+* **Its 4-week change** (SE + NO): is the balance improving or worsening?
+* Same publication delay as before: a weekly value is known 17 days after the week starts
+  (the regulation deadline is the third working day after the week, nine days; the extra week is
+  margin for holidays). `tests/test_hydro.py` checks both the normal and the delay.
+* Snow and soil water, the rest of the hydro balance, are not included: there is no free official
+  series, and an ERA5 snow proxy from Open-Meteo is the obvious extension.
+
+![Hydro balance](reports/hydro_balance.png)
+
+The relationship is real: monthly SE3 prices and the Nordic deviation correlate at −0.42 over
+2018–2026 (−0.39 for 12-month changes). The wet spring of 2025 (+20 TWh) came with low prices, and
+the dry autumn of 2026 (−10 TWh) with the highest prices since 2022. But 2021–2022 shows the limit:
+the gas crisis drove prices regardless of water.
+
+Design and decision rule (live only if the day-ahead ensemble beats production with DM p < 0.05)
+fixed before the run ([`scripts/run_hydro_experiment.py`](scripts/run_hydro_experiment.py)). Each
+model is re-run with raw levels and with the hydro balance on the same data, nothing else changed.
+
+| MAE, EUR/MWh (bias) | Raw reservoir levels | Hydro balance | DM p |
+|---|---|---|---|
+| Validation: LEAR + calendar + neighbours + ENTSO-E (no weather) | **17.26** (−3.3) | 17.64 (−2.3) | 0.04 (worse) |
+| **Test: day-ahead ensemble (production)** | 17.39 (−5.7) | **17.26** (−4.9) | 0.22 |
+| Test: day-ahead LEAR | **18.53** (−4.5) | 18.69 (−3.9) | 0.12 |
+| Test: day-ahead LightGBM | 18.86 (−7.0) | **18.43** (−5.9) | 0.013 |
+| *Exploratory, 7 days ahead: ensemble* | 33.74 (−17.2) | **32.98** (−14.2) | 0.036 |
+| *7 days ahead: LEAR* | 33.22 (−14.8) | **33.20** (−14.2) | 0.97 |
+| *7 days ahead: LightGBM* | 36.33 (−19.6) | **34.54** (−14.2) | 0.006 |
+
+* **Production is unchanged.** The ensemble improves by 0.7 % (17.39 → 17.26, p = 0.22), well
+  short of the rule. The cleaner evidence, the validation year, points the other way: LEAR gets
+  slightly but significantly worse. (The test year has now been used for about eleven comparisons.)
+* **Trees gain, the linear model loses.** LightGBM improves significantly (p = 0.013); LEAR gets
+  worse in both years. The likely reason is extrapolation. The 2025 hydro surplus (+20 to +30 TWh)
+  was far outside the two years LEAR trained on, and a linear coefficient extrapolates it straight
+  into the price; in Q1 2025 the hydro LEAR flips from under- to over-forecasting (bias −4.4 →
+  +1.6). A tree can only say "wetter than anything seen", which is the safer answer. Since the
+  ensemble is an equal average, a gain in one member is halved and a loss in the other subtracts.
+* **The bias shrinks a little, but it is not mainly a level problem.** Bias −5.7 → −4.9 on test,
+  −3.3 → −2.3 on validation, and in every test quarter except the last two weeks of 2025. But 62 % of the test-year bias
+  comes from the 5 % of hours with the largest under-forecasts, i.e. price spikes; without them
+  the bias is −2.3. The median error is −3.6. Part of a negative mean error is built in: the models
+  fit a median-like target (asinh scale, L1 loss for LightGBM), and SE3 prices are right-skewed,
+  so the mean of the errors is pulled down by the spikes even for an unbiased median forecast.
+  The remaining under-forecasting sits in Q4 2026 (bias −10, mean price 128 EUR/MWh), where the
+  hydro balance changes nothing: the slow water state is already in yesterday's price; what the
+  model misses is when the system gets tight.
+* **A week ahead the hydro balance helps more** (ensemble 33.74 → 32.98, −2.2 %, p = 0.036; bias
+  −17.2 → −14.2), as expected: the further ahead, the older the newest known price and the more a
+  slow state variable has to say about the level. This was exploratory and the rule says horizons
+  2–7 change only after their own test, so the multi-day models are unchanged for now; testing
+  horizons 2–7 together, with the rule fixed in advance, is the natural follow-up.
+* **What this suggests next:** spikes are driven by scarcity in specific hours, mostly when
+  imports into SE3 are capped, so transmission capacity (flow-based domain, NTCs, SE2→SE3
+  outages) targets the actual error better than more slow-moving fundamentals. For the level, the
+  forward curve is the market's own aggregate of hydro, fuel and outlook.
+
 ### Transmission outages around SE3: no gain, not live
 
 The previous experiment (hydro balance, PR 15) found that most of the remaining under-forecasting
@@ -583,6 +657,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | Energinet Energi Data Service (`api.energidataservice.dk`) | SE3 day-ahead prices: `Elspotprices` (hourly, to 2025-09-30) + `DayAheadPrices` (15-min, from 2025-10-01) | no |
 | elprisetjustnu.se | cross-check (identical values on spot checks) | no |
 | ENTSO-E Transparency Platform (`entsoe-py`) | SE3 day-ahead load forecast, nuclear output (SE3, FI), reservoir filling (SE, NO), D-1 prices SE2/NO1/FI | yes (free) |
+| ENTSO-E reservoir filling 2015–2022 (`entsoe_reservoir_hist_*`, downloaded once) | normals for the hydro balance (hydro experiment) | same key |
 | ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
 | JAO Nordic publication tool (`publicationtool.jao.eu`), `maxNetPos` | flow-based min/max net positions per zone, hourly, with last-modified time (experiment only) | no |
 | ENTSO-E unavailability of transmission infrastructure (A78) | transmission outage UMMs on SE3's borders and SE4's interconnectors, full revision history (experiment only) | same key |
@@ -626,12 +701,15 @@ src/elprisprognos/probabilistic.py  quantile forecasts (empirical, asinh, QRA) +
 src/elprisprognos/gas.py       TTF gas price aligned to gate closure (Yahoo Finance)
 src/elprisprognos/renewables.py own wind/solar forecasts, German residual load (point-in-time)
 src/elprisprognos/weather_runs.py 00 UTC runs of D-1 and D-2 per model, multi-model blend (Single Runs API)
+src/elprisprognos/hydro.py     hydro balance: reservoir deviation from normal (point-in-time)
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
 scripts/run_res_experiment.py  wind/solar + German residual load: with vs without vs oracle
 scripts/run_fresh_weather_experiment.py  fresher weather run vs production
 scripts/run_windows_experiment.py  LEAR averaged over several calibration windows
+scripts/run_hydro_experiment.py  hydro balance vs raw reservoir levels, DM tests
+scripts/plot_hydro.py          hydro balance vs SE3 price figure
 scripts/run_transmission_experiment.py  transmission outages: with vs without, DM tests
 scripts/run_flowbased_experiment.py  flow-based net positions: with vs without vs short-window control
 scripts/plot_outages.py        nuclear UMM figure
@@ -668,6 +746,8 @@ tests/                         leakage and DST tests
   one week earlier.
 * Reservoir filling is used with a conservative 17-day delay after week start (the
   regulation allows publication on the third working day after the week).
+* The hydro balance covers reservoirs only, not snow or ground water, and the "normal" rests on
+  8–11 earlier years, so it is noisy for single weeks. The model still uses raw reservoir levels.
 * No CO2 (EUA) price: no free source with daily history was found; its effect enters only
   through the German price. Gas (TTF, from Yahoo Finance) was tested and gave no gain on top of
   the neighbour prices (see *Gas price*).
