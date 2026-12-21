@@ -170,8 +170,17 @@ class LEAR(Model):
         for h in range(24):
             y = z[train_idx, h]
             nv = (float(np.var(y)) or 1.0) if short else None
-            m = LassoLarsIC(criterion="aic", max_iter=200, noise_variance=nv).fit(Xs, y)
-            out[h] = m.predict(xs)[0]
+            try:
+                m = LassoLarsIC(criterion="aic", max_iter=200, noise_variance=nv).fit(Xs, y)
+                out[h] = m.predict(xs)[0]
+            except ValueError:
+                # scikit-learn's LARS path can fail when several columns are exactly
+                # equal (e.g. an hourly input that is constant over the day). Equal
+                # columns carry no extra information: drop the copies and refit.
+                _, keep = np.unique(Xs, axis=1, return_index=True)
+                keep = np.sort(keep)
+                m = LassoLarsIC(criterion="aic", max_iter=200, noise_variance=nv).fit(Xs[:, keep], y)
+                out[h] = m.predict(xs[:, keep])[0]
         return np.sinh(out) * mad + med
 
 

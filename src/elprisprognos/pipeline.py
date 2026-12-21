@@ -91,7 +91,8 @@ MAX_HORIZON = 7
 
 def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str = "data",
                          weather_variant: str | None = None,
-                         reservoir: str = "raw") -> tuple[pd.DataFrame, list[Model]]:
+                         reservoir: str = "raw",
+                         transmission: bool = False) -> tuple[pd.DataFrame, list[Model]]:
     """LEAR + LightGBM issued ``horizon`` days ahead (direct strategy), plus benchmarks.
 
     Everything is aligned to what is known at 11:00 CET on the issue day D-h:
@@ -113,6 +114,11 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     "hydro" replaces it by the hydro balance (deviation from the normal filling
     for the time of year and its 4-week change, see ``hydro.py``); the model
     names get the suffix "_hydro".
+
+    ``transmission`` adds the announced transmission capacity reductions around
+    SE3 (``transmission.py``, as known at 11:00 on D-h) as four hourly inputs;
+    the model names get the suffix ``_tx``. Experimental, see
+    ``scripts/run_transmission_experiment.py``.
     """
     from .models import MeanLastWeek, NaiveDayBefore, NaiveWeekBefore
 
@@ -163,8 +169,15 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     for name, mat in nuclear_outage_features(umm, days[days >= umm_start], lead_days=h).items():
         daily[name] = mat.mean(axis=1).reindex(days)
 
+    if transmission:
+        from .transmission import download_transmission_umm, transmission_features
+        tx = download_transmission_umm(umm_start, pd.Timestamp.now().strftime("%Y-%m-%d"), data_dir)
+        tx_days = days[days >= umm_start]
+        hourly.update({k: v.reindex(days) for k, v in
+                       transmission_features(tx, tx_days, lead_days=h).items()})
+
     tag = (f"_{weather_variant}" if weather_variant else "") + \
-        ("_hydro" if reservoir == "hydro" else "")
+        ("_hydro" if reservoir == "hydro" else "") + ("_tx" if transmission else "")
     lear = LEAR(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
                 name=f"lear_h{h}{tag}", horizon=h)
     gbm = GBM(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
