@@ -1,0 +1,30 @@
+
+== validation: probability of a spike (535 spike hours on 99 days) ==
+                         brier   skill  logloss     auc  avg_precision  mean_p    rate  precision  recall  alarms  dm_p_vs_implied
+implied by production   0.0333  0.4192   0.1133  0.9599         0.6689  0.0527  0.0611     0.8392  0.3121   199.0              NaN
+LightGBM, fundamentals  0.0339  0.4091   0.1143  0.9619         0.6187  0.0555  0.0611     0.7068  0.4280   324.0           0.7682
+logistic                0.0313  0.4547   0.1067  0.9686         0.6868  0.0706  0.0611     0.7068  0.5047   382.0           0.2439
+average (spike model)   0.0307  0.4653   0.1035  0.9715         0.6953  0.0596  0.0611     0.7941  0.4037   272.0           0.0232
+
+== validation: point forecast, EUR/MWh ==
+                                 MAE   bias    RMSE  MAE_spike  bias_spike  MAE_other   dm_p
+production                    14.968 -3.624  23.917     50.987     -50.102     12.625    NaN
+production + spike model      14.477 -0.235  22.402     38.741     -35.681     12.899  0.019
+control: implied probability  14.855 -0.623  23.265     41.767     -39.199     13.105  0.518
+control: median shift         15.101 -5.199  24.360     51.754     -50.574     12.717  0.276
+(93 s)
+
+== test: probability of a spike (706 spike hours on 110 days) ==
+                         brier   skill  logloss     auc  avg_precision  mean_p    rate  precision  recall  alarms  dm_p_vs_implied
+implied by production   0.0399  0.4616   0.1354  0.9578         0.6994  0.0973  0.0806     0.7032  0.5907   593.0              NaN
+LightGBM, fundamentals  0.0399  0.4611   0.1328  0.9598         0.7021  0.0723  0.0806     0.7277  0.4618   448.0           0.9843
+logistic                0.0407  0.4512   0.1399  0.9572         0.6959  0.1030  0.0806     0.6889  0.5992   614.0           0.6125
+average (spike model)   0.0376  0.4921   0.1284  0.9639         0.7313  0.0909  0.0806     0.7373  0.5567   533.0           0.0226
+
+== test: point forecast, EUR/MWh ==
+                                 MAE   bias    RMSE  MAE_spike  bias_spike  MAE_other   dm_p
+production                    17.391 -5.748  25.259     44.135     -40.469     15.047    NaN
+production + spike model      17.155 -2.227  24.613     36.088     -30.710     15.495  0.237
+control: implied probability  17.401 -1.899  24.927     35.863     -30.399     15.783  0.967
+control: median shift         16.991 -1.253  24.311     36.951     -27.681     15.242  0.125
+(89 s)

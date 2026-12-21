@@ -1,0 +1,192 @@
+{
+  "validation": {
+    "spike_hours": 535,
+    "probability": {
+      "implied by production": {
+        "brier": 0.0333,
+        "skill": 0.41923,
+        "logloss": 0.11333,
+        "auc": 0.95991,
+        "avg_precision": 0.66895,
+        "mean_p": 0.05266,
+        "rate": 0.06107,
+        "precision": 0.8392,
+        "recall": 0.31215,
+        "alarms": 199.0,
+        "dm_p_vs_implied": NaN
+      },
+      "LightGBM, fundamentals": {
+        "brier": 0.03388,
+        "skill": 0.4091,
+        "logloss": 0.11425,
+        "auc": 0.96187,
+        "avg_precision": 0.6187,
+        "mean_p": 0.05546,
+        "rate": 0.06107,
+        "precision": 0.70679,
+        "recall": 0.42804,
+        "alarms": 324.0,
+        "dm_p_vs_implied": 0.76819
+      },
+      "logistic": {
+        "brier": 0.03127,
+        "skill": 0.45465,
+        "logloss": 0.10675,
+        "auc": 0.96858,
+        "avg_precision": 0.6868,
+        "mean_p": 0.07063,
+        "rate": 0.06107,
+        "precision": 0.70681,
+        "recall": 0.50467,
+        "alarms": 382.0,
+        "dm_p_vs_implied": 0.24394
+      },
+      "average (spike model)": {
+        "brier": 0.03066,
+        "skill": 0.46535,
+        "logloss": 0.1035,
+        "auc": 0.97147,
+        "avg_precision": 0.69528,
+        "mean_p": 0.05958,
+        "rate": 0.06107,
+        "precision": 0.79412,
+        "recall": 0.40374,
+        "alarms": 272.0,
+        "dm_p_vs_implied": 0.02317
+      }
+    },
+    "point": {
+      "production": {
+        "MAE": 14.9678,
+        "bias": -3.6236,
+        "RMSE": 23.9173,
+        "MAE_spike": 50.9873,
+        "bias_spike": -50.1024,
+        "MAE_other": 12.6249,
+        "dm_p": NaN
+      },
+      "production + spike model": {
+        "MAE": 14.4773,
+        "bias": -0.2346,
+        "RMSE": 22.4017,
+        "MAE_spike": 38.7412,
+        "bias_spike": -35.6808,
+        "MAE_other": 12.8991,
+        "dm_p": 0.0192
+      },
+      "control: implied probability": {
+        "MAE": 14.8552,
+        "bias": -0.6225,
+        "RMSE": 23.2646,
+        "MAE_spike": 41.767,
+        "bias_spike": -39.1995,
+        "MAE_other": 13.1047,
+        "dm_p": 0.518
+      },
+      "control: median shift": {
+        "MAE": 15.1014,
+        "bias": -5.199,
+        "RMSE": 24.3599,
+        "MAE_spike": 51.7537,
+        "bias_spike": -50.5744,
+        "MAE_other": 12.7173,
+        "dm_p": 0.2757
+      }
+    }
+  },
+  "test": {
+    "spike_hours": 706,
+    "probability": {
+      "implied by production": {
+        "brier": 0.03989,
+        "skill": 0.46162,
+        "logloss": 0.13537,
+        "auc": 0.95784,
+        "avg_precision": 0.69941,
+        "mean_p": 0.09725,
+        "rate": 0.08059,
+        "precision": 0.7032,
+        "recall": 0.59065,
+        "alarms": 593.0,
+        "dm_p_vs_implied": NaN
+      },
+      "LightGBM, fundamentals": {
+        "brier": 0.03993,
+        "skill": 0.46111,
+        "logloss": 0.13282,
+        "auc": 0.95976,
+        "avg_precision": 0.70212,
+        "mean_p": 0.07233,
+        "rate": 0.08059,
+        "precision": 0.72768,
+        "recall": 0.46176,
+        "alarms": 448.0,
+        "dm_p_vs_implied": 0.98428
+      },
+      "logistic": {
+        "brier": 0.04067,
+        "skill": 0.45115,
+        "logloss": 0.13992,
+        "auc": 0.95718,
+        "avg_precision": 0.69591,
+        "mean_p": 0.10303,
+        "rate": 0.08059,
+        "precision": 0.68893,
+        "recall": 0.59915,
+        "alarms": 614.0,
+        "dm_p_vs_implied": 0.61246
+      },
+      "average (spike model)": {
+        "brier": 0.03763,
+        "skill": 0.49212,
+        "logloss": 0.12842,
+        "auc": 0.96387,
+        "avg_precision": 0.73127,
+        "mean_p": 0.09087,
+        "rate": 0.08059,
+        "precision": 0.73734,
+        "recall": 0.55666,
+        "alarms": 533.0,
+        "dm_p_vs_implied": 0.02256
+      }
+    },
+    "point": {
+      "production": {
+        "MAE": 17.3912,
+        "bias": -5.7483,
+        "RMSE": 25.2593,
+        "MAE_spike": 44.1351,
+        "bias_spike": -40.4692,
+        "MAE_other": 15.0469,
+        "dm_p": NaN
+      },
+      "production + spike model": {
+        "MAE": 17.1546,
+        "bias": -2.2265,
+        "RMSE": 24.6134,
+        "MAE_spike": 36.0879,
+        "bias_spike": -30.7099,
+        "MAE_other": 15.4949,
+        "dm_p": 0.237
+      },
+      "control: implied probability": {
+        "MAE": 17.4014,
+        "bias": -1.899,
+        "RMSE": 24.927,
+        "MAE_spike": 35.8629,
+        "bias_spike": -30.3993,
+        "MAE_other": 15.7831,
+        "dm_p": 0.9666
+      },
+      "control: median shift": {
+        "MAE": 16.9915,
+        "bias": -1.2526,
+        "RMSE": 24.3107,
+        "MAE_spike": 36.9507,
+        "bias_spike": -27.6813,
+        "MAE_other": 15.2419,
+        "dm_p": 0.1248
+      }
+    }
+  }
+}

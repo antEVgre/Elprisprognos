@@ -490,6 +490,64 @@ those days.
   regression on the upper tail with interaction features) rather than one more input to the
   mean model, and for fresher information on the day (the weather shadow test).
 
+### A separate model for price spikes: the probability is live, the price correction is not
+
+Four experiments (gas, hydro balance, transmission outages, flow-based) left the spike hours
+unexplained. This one changes the question instead of the inputs: not "what is the price?" but "**will
+this hour be a spike?**" ([`spikes.py`](src/elprisprognos/spikes.py)).
+
+**Definition.** An hour is a spike when it clears above the 95th percentile of the last 90 days' hourly
+prices. That threshold is known before gate closure and follows the price level (on average 142
+EUR/MWh in late 2025, 195 in Q4 2026).
+
+**Benchmark.** The production forecast already implies a probability: its point forecast plus its own
+errors over the last 182 days. A spike model is only worth having if it beats that.
+
+**Model.** The plain average of three probabilities: the implied one; a LightGBM classifier on
+load, wind, solar, German residual load, nuclear outages, *their change since yesterday* and
+yesterday's prices relative to the threshold; and a small logistic regression that also sees the
+production forecast. Nine probability variants were compared on the validation year only, and this one had
+the lowest Brier score. The model and two decision rules (p < 0.05 for each) were committed before the
+test year was run ([`scripts/run_spike_experiment.py`](scripts/run_spike_experiment.py)).
+
+| Probability of a spike | Validation Brier | Test Brier | Test AUC | Test: alarms at p > 50 % that were right / spike hours caught |
+|---|---|---|---|---|
+| Implied by the production forecast | 0.0333 | 0.0399 | 0.958 | 70 % / 59 % |
+| LightGBM on fundamentals | 0.0339 | 0.0399 | 0.960 | 73 % / 46 % |
+| Logistic | 0.0313 | 0.0407 | 0.957 | 69 % / 60 % |
+| **Average (spike model)** | **0.0307** | **0.0376** | **0.964** | 74 % / 56 % |
+| *DM p, average vs implied* | 0.023 | 0.023 | | |
+
+| Point forecast, MAE in EUR/MWh (bias) | Validation | Test | DM p (test) |
+|---|---|---|---|
+| Production | 14.97 (−3.6) | 17.39 (−5.7) | |
+| **Moved towards the typical spike price in proportion to the probability** | **14.48** (−0.2) | 17.16 (−2.2) | 0.24 |
+| Control: same correction, implied probability only | 14.86 (−0.6) | 17.40 (−1.9) | 0.97 |
+| Control: production plus the median of its past errors | 15.10 (−5.2) | **16.99** (−1.3) | 0.13 |
+
+* **Rule 1 passes: the probability goes live.** It beats what the price forecast already says by
+  about 6 % in Brier score on the test year and 8 % on validation. No member is significantly better
+  than the implied probability alone; the gain comes from averaging models that err differently.
+* **It is well calibrated on the test year.** Hours given 50–70 % became spikes 61 % of the time, hours given more
+  than 70 % did so 87 % of the time, and hours below 2 % practically never.
+* **Rule 2 fails: the price forecast is unchanged.** The correction was significant on validation
+  (p = 0.02) but not on test (17.39 → 17.16, p = 0.24). Errors in spike hours fall (44.1 → 36.1), but
+  part of that is automatic, since any upward shift helps in hours selected for being expensive. The
+  cost shows in all other hours (15.0 → 15.5).
+* **A warning from the controls.** On the test year, simply adding the median past error does at least as well
+  (16.99), yet it was *worse* than production on validation. Neither is a reliable improvement, and
+  picking the shift now would be tuning on the test year.
+* **How strong is the evidence?** There were 706 spike hours but only 110 spike days, in clusters, and the test
+  year has been used for more than a dozen comparisons. p = 0.023 is moderate evidence. The gain is
+  also uneven: in Q3 2026 the spike model was slightly worse than the benchmark. The live score decides.
+* The validation base differs from production: the live LEAR could not be trained that early, so the
+  no-weather LEAR took its place in the ensemble.
+
+**Live.** Every morning run stores tomorrow's risk per hour in `live/spikes.parquet` (day-ahead only), shows it on
+the dashboard and scores it against the implied probability. The members' own out-of-sample forecasts,
+which the model learns from, start in `seed/spike_members.parquet` and continue in
+`live/members.parquet`.
+
 ## Forecasts 2–7 days ahead
 
 Day-ahead is what the auction needs, but a trader or a battery operator also plans the rest of
@@ -544,6 +602,7 @@ published auction prices to the dashboard.
   load. Its quantiles still calibrate on the stored errors of the previous model until the
   182-day window has refilled (about June 2027), so the day-ahead bands are slightly
   conservative until then.
+* `live/spikes.parquet`: tomorrow's probability of a price spike per hour (see *A separate model for price spikes*).
 * `live/scores.csv`: one row per settled live forecast (delivery day x horizon).
 
 ```bash
@@ -676,6 +735,7 @@ pip install -r requirements.txt
 python scripts/run_backtest.py          # downloads data to data/, writes reports/
 python scripts/run_probabilistic.py     # quantile forecasts (after run_backtest.py)
 python scripts/run_res_experiment.py    # wind/solar + residual load experiment (~25 min download first)
+python scripts/run_spike_experiment.py  # price-spike model (~15 min first time)
 python -m pytest tests
 ```
 
@@ -702,6 +762,7 @@ src/elprisprognos/gas.py       TTF gas price aligned to gate closure (Yahoo Fina
 src/elprisprognos/renewables.py own wind/solar forecasts, German residual load (point-in-time)
 src/elprisprognos/weather_runs.py 00 UTC runs of D-1 and D-2 per model, multi-model blend (Single Runs API)
 src/elprisprognos/hydro.py     hydro balance: reservoir deviation from normal (point-in-time)
+src/elprisprognos/spikes.py    price-spike probability: threshold, features, classifiers, scores
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
@@ -712,6 +773,7 @@ scripts/run_hydro_experiment.py  hydro balance vs raw reservoir levels, DM tests
 scripts/plot_hydro.py          hydro balance vs SE3 price figure
 scripts/run_transmission_experiment.py  transmission outages: with vs without, DM tests
 scripts/run_flowbased_experiment.py  flow-based net positions: with vs without vs short-window control
+scripts/run_spike_experiment.py  price-spike model vs the production forecast
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)

@@ -27,7 +27,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from elprisprognos.data import load_matrix  # noqa: E402
 from elprisprognos.live import TZ, scorecard  # noqa: E402
-from elprisprognos.live_eval import MIN_DAYS_DM, SHADOW_MIN_DAYS, shadow_board, update_scores  # noqa: E402
+from elprisprognos.live_eval import (MIN_DAYS_DM, SHADOW_MIN_DAYS, shadow_board,  # noqa: E402
+                                     spike_board, update_scores)
 
 TEST_START = pd.Timestamp("2025-12-15")      # first day of the out-of-sample test year
 TEST_LABEL = "15 Dec 2025 – 14 Dec 2026"
@@ -146,6 +147,33 @@ def bars_svg(rows, title=""):
     return "\n".join(out)
 
 
+def risk_svg(p, tips, title=""):
+    """Columns with the spike probability per hour, 0-100 %, the highest one labelled."""
+    h, base, top = 150, 120, 20
+    sx = _scale(0, len(p), PAD_L, W - PAD_R)
+    sy = _scale(0, 1, base, top)
+    out = [f'<svg viewBox="0 0 {W} {h}" class="chart" role="img" aria-label="{esc(title)}">']
+    for t in (0, 0.5, 1):
+        out.append(f'<line x1="{PAD_L}" x2="{W - PAD_R}" y1="{sy(t):.1f}" y2="{sy(t):.1f}" class="grid"/>')
+        out.append(f'<text x="{PAD_L - 6}" y="{sy(t) + 4:.1f}" class="tick" text-anchor="end">{t:.0%}</text>')
+    out.append(f'<line class="xhair" x1="0" x2="0" y1="{top}" y2="{base}" visibility="hidden"/>')
+    step, k = (W - PAD_R - PAD_L) / len(p), int(np.argmax(p))
+    for i, v in enumerate(p):
+        x, mid, y = float(sx(i)), float(sx(i + 0.5)), float(sy(v))
+        r = min(4.0, base - y)
+        out.append(f'<path d="M{x + 3:.1f},{base} V{y + r:.1f} q0,-{r:.1f} {r:.1f},-{r:.1f} '
+                   f'H{x + step - 3 - r:.1f} q{r:.1f},0 {r:.1f},{r:.1f} V{base} Z" class="bm"/>')
+        if i % 3 == 0:
+            out.append(f'<text x="{mid:.1f}" y="{base + 18}" class="tick" text-anchor="middle">{i:02d}</text>')
+        if i == k:
+            out.append(f'<text x="{mid:.1f}" y="{y - 6:.1f}" class="mlabel" text-anchor="middle">{v:.0%}</text>')
+    for i in range(len(p)):
+        out.append(f'<rect x="{sx(i):.1f}" y="{top}" width="{step:.1f}" height="{base - top}" class="hit" '
+                   f'data-x="{sx(i + 0.5):.1f}" data-tip="{esc(tips[i])}"/>')
+    out.append("</svg>")
+    return '<div class="chartwrap">' + "\n".join(out) + '<div class="tip" hidden></div></div>'
+
+
 # --------------------------------------------------------------------------- #
 # Numbers
 # --------------------------------------------------------------------------- #
@@ -246,6 +274,31 @@ def build(root: Path = ROOT) -> Path:
                      f"<td>{c:.0f}–{e:.0f}</td><td>{'' if np.isnan(x) else f'{x:.1f}'}</td></tr>"
                      for h, p, a, b, c, e, x in zip(tom.hour, tom.point, tom["q0.25"], tom["q0.75"],
                                                     tom["q0.05"], tom["q0.95"], tom.actual))
+
+    # ---- risk of a price spike tomorrow (only if it was computed for this day)
+    risk_html, path = "", root / "live" / "spikes.parquet"
+    risk = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=["delivery_day"])
+    risk = risk[risk.delivery_day == last_day]
+    if len(risk) == 24:
+        risk = risk.sort_values("hour")
+        pr, thr = q(risk, "p_spike"), risk.threshold.iloc[0]
+        k = int(np.argmax(pr))
+        head = (f"The highest risk is <b>{pr[k]:.0%}</b>, at {k:02d}–{k + 1:02d}." if pr[k] >= 0.05
+                else "No hour has a risk above 5 %.")
+        tips = [f"{h:02d}:00–{h + 1:02d}:00\nRisk of a spike: {v:.0%}" for h, v in enumerate(pr)]
+        risk_html = (f'<h3>Risk of a price spike</h3><p>Chance that an hour costs more than <b>{thr:.0f} €/MWh</b>, '
+                     f'the level only 5 % of the hours in the last 90 days have passed. {head}</p>'
+                     + risk_svg(pr, tips, f"Risk of a price spike per hour, {last_day:%Y-%m-%d}")
+                     + '<details><summary>Risk per hour, as a table</summary><table><tr><th>Hour</th><th>Risk</th></tr>'
+                     + "".join(f"<tr><td>{h:02d}–{h + 1:02d}</td><td>{v:.0%}</td></tr>" for h, v in enumerate(pr))
+                     + "</table></details>")
+    sb = spike_board(root / "live", m)
+    if sb:
+        dm = f"{sb['dm_p']:.2f}" if pd.notna(sb["dm_p"]) else f"shown from {MIN_DAYS_DM} days"
+        spike_live = (f"Live so far: {sb['days']} days, {sb['spike_hours']} spike hours (expected "
+                      f"{sb['expected']:.1f}), Brier {sb['brier']:.4f} against {sb['brier_implied']:.4f}, DM p {dm}.")
+    else:
+        spike_live = "No settled live day yet."
 
     # ---- the coming week: every horizon from the latest issue day
     issue_day = last_day - pd.Timedelta(days=1)
@@ -451,6 +504,7 @@ days. The auction result is published around 13:00, and every forecast is then s
 {chart_tom}
 <p class="note">Hover over the chart for hourly values. Prices are hourly averages in euro per megawatt-hour
 (€/MWh); divide by 10 for euro cent per kWh.</p>
+{risk_html}
 
 <h2>The coming week</h2>
 <p class="lead">Average price per day. Tomorrow's prices are set in today's auction; the later days are forecasts of
@@ -521,6 +575,14 @@ advance: a version replaces the live weather after at least {SHADOW_MIN_DAYS} se
 Diebold-Mariano p &lt; 0.05. Backtest (test year): ECMWF 17.15 vs live model 17.44 €/MWh, p = 0.064.</p>
 <table><tr><th>Shadow version</th><th>Days</th><th>MAE</th><th>Live model MAE</th><th>DM p</th><th>Status</th></tr>
 {''.join(sh_rows)}</table></details>
+
+<details><summary>Price-spike model</summary>
+<p class="note">A separate model for the hours the price forecast misses most. It averages three probabilities: the one
+implied by the price forecast and its past errors, a gradient-boosted classifier on load, wind, solar, German residual
+load and their change since yesterday, and a small logistic regression. Test year: Brier score 0.0376 against 0.0399
+for the price forecast alone (lower is better), p = 0.02. Alarms above 50 % were right 74 % of the time and caught 56 % of the
+spike hours. Using it to adjust the price forecast did not help enough (17.16 vs 17.39 €/MWh, p = 0.24), so the price
+forecast is unchanged. {spike_live}</p></details>
 
 <details><summary>Method</summary>
 <p class="note">Mean of LEAR (a regularised linear model on many lagged prices) and LightGBM (gradient-boosted
