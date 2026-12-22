@@ -91,7 +91,7 @@ MAX_HORIZON = 7
 
 def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str = "data",
                          weather_variant: str | None = None,
-                         reservoir: str = "raw",
+                         reservoir: str | None = None,
                          transmission: bool = False) -> tuple[pd.DataFrame, list[Model]]:
     """LEAR + LightGBM issued ``horizon`` days ahead (direct strategy), plus benchmarks.
 
@@ -110,10 +110,11 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     variant from ``weather_runs.shadow_weather`` ("ecmwf_fresh" or
     "blend_fresh"); the model names get the variant as suffix.
 
-    ``reservoir`` = "raw" uses the reservoir filling in TWh (production);
-    "hydro" replaces it by the hydro balance (deviation from the normal filling
+    ``reservoir`` = "raw" uses the reservoir filling in TWh; "hydro" replaces it by the hydro balance (deviation from the normal filling
     for the time of year and its 4-week change, see ``hydro.py``); the model
-    names get the suffix "_hydro".
+    names get the suffix "_hydro". Default (None): the production choice,
+    raw for day-ahead and hydro for h = 2..7 (``scripts/run_hydro_horizons.py``),
+    without a suffix.
 
     ``transmission`` adds the announced transmission capacity reductions around
     SE3 (``transmission.py``, as known at 11:00 on D-h) as four hourly inputs;
@@ -153,6 +154,9 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
 
     days = calendar.index
     daily = calendar.copy()
+    explicit = reservoir
+    if reservoir is None:
+        reservoir = "raw" if h == 1 else "hydro"
     if reservoir == "raw":
         res = ent["daily"][[c for c in ent["daily"] if c.startswith("reservoir")]]
         # value usable for D = value known on D-h; the frame is already "known on D-1"
@@ -177,7 +181,7 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
                        transmission_features(tx, tx_days, lead_days=h).items()})
 
     tag = (f"_{weather_variant}" if weather_variant else "") + \
-        ("_hydro" if reservoir == "hydro" else "") + ("_tx" if transmission else "")
+        ("_hydro" if explicit == "hydro" else "") + ("_tx" if transmission else "")
     lear = LEAR(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
                 name=f"lear_h{h}{tag}", horizon=h)
     gbm = GBM(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,

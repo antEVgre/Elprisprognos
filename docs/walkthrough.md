@@ -376,6 +376,8 @@ Resultat: dagen-före-ensemblen 17,39 → 17,26 (p = 0,22), alltså ingen signif
 * **"Nivåfelet" är mest spikar.** Biaset krymper lite (−5,7 → −4,9), men 62 % av det kommer från de 5 % timmar där vi underskattar mest. Dessutom är en del inbyggt: modellerna träffar ungefär medianen (asinh-skala, L1), och när priset är högerskevt blir medelfelet negativt även för en perfekt medianprognos. Det som återstår sitter i Q4 2026 när systemet var ansträngt, och där hjälper ett långsamt tillstånd inte.
 * **Horisonten avgör.** En vecka fram hjälper vattenbalansen mer (33,74 → 32,98, p = 0,036, utforskande): där finns inget "gårdagens pris" som redan bär vattenläget. Det bekräftar lärdomen nedan från andra hållet.
 
+**Uppföljning (PR 18): live för dag 2–7.** Eftersom dag 7-resultatet var utforskande fick dag 2–7 ett eget test med regeln låst i förväg. I stället för fem separata test (där en av fem kan bli "signifikant" av slump) användes *ett* poolat DM-test: dagliga felskillnader medelvärdesbildade över dag 2–6, med dag 7 utanför eftersom den redan var sedd. Resultat: alla horisonter blir bättre, från 0,9 % dag 2 till 2,3 % dag 7, och det poolade testet ger p = 0,018. Var för sig når bara dag 5 under 0,05. Det är just därför poolningen bestämdes i förväg: fem små vinster åt samma håll är starkare bevis tillsammans än var och en för sig. Dag 2–7 använder nu vattenbalansen, dag 1 behåller råa nivåer. Vinsten kommer från LightGBM, precis som för dag 1.
+
 Nästa steg mot spikarna är överföringskapacitet (hur mycket som kan importeras till SE3 en viss timme), och mot nivån terminspriserna.
 
 ### Varför överföringsavbrott inte gav något (PR #16)
@@ -412,7 +414,7 @@ Varför kan sannolikheten vara bättre utan att prisprognosen blir det? MAE bel�
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.
 
-Det omvända gäller längre horisonter. För en prognos en månad eller ett kvartal fram är gas, magasin och planerade revisioner centrala, eftersom det inte finns någon "gårdagens pris" för den perioden. Vattenbalansen visar det i liten skala: ingen mätbar vinst dag 1, men −2,2 % sju dagar fram.
+Det omvända gäller längre horisonter. För en prognos en månad eller ett kvartal fram är gas, magasin och planerade revisioner centrala, eftersom det inte finns någon "gårdagens pris" för den perioden. Vattenbalansen visar det i liten skala: ingen mätbar vinst dag 1, men en vinst som växer från 0,9 % dag 2 till 2,3 % dag 7.
 
 ---
 

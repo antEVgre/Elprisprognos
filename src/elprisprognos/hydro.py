@@ -42,13 +42,22 @@ MIN_YEARS = 3                                       # years needed before a norm
 
 
 def download_reservoir_history(cache_dir: Path | str = "data") -> None:
-    """One-off download of 2015-2022 reservoir filling (static, ~10 minutes)."""
+    """One-off download of 2015-2022 reservoir filling (static, ~30 minutes).
+
+    The history never changes, so a copy is kept in ``seed/`` (a few kB) and
+    used when present: the live run then needs no download at all."""
+    import shutil
     from .entsoe_data import _client
     cache = Path(cache_dir)
+    cache.mkdir(parents=True, exist_ok=True)
+    seed = Path(__file__).resolve().parents[2] / "seed"
     client = None
     for a in AREAS:
         path = cache / f"entsoe_reservoir_hist_{a}.parquet"
         if path.exists():
+            continue
+        if (seed / path.name).exists():
+            shutil.copy(seed / path.name, path)
             continue
         client = client or _client()
         parts = []

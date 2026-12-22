@@ -72,7 +72,7 @@ def validation_models(data_dir: Path):
 
 
 def horizon_models(h: int, data_dir: Path):
-    m, base = build_horizon_models(h, data_dir=data_dir)
+    m, base = build_horizon_models(h, data_dir=data_dir, reservoir="raw")
     _, hyd = build_horizon_models(h, data_dir=data_dir, reservoir="hydro")
     pick = lambda ms, k: next(x for x in ms if x.name.startswith(k))  # noqa: E731
     models = [pick(base, "naive_last"), pick(base, "mean_last")]

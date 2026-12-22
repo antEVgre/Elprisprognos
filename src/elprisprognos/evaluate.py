@@ -76,3 +76,26 @@ def diebold_mariano(fc: pd.DataFrame, model_a: str, model_b: str) -> tuple[float
         var += 2 * w * (dc[k:] @ dc[:-k]) / n
     stat = mean / np.sqrt(var / n)
     return float(stat), float(2 * (1 - stats.norm.cdf(abs(stat))))
+
+
+def diebold_mariano_pooled(fcs: list[pd.DataFrame], model_a: str, model_b: str) -> tuple[float, float]:
+    """DM test pooled over several forecast frames (e.g. horizons 2..6).
+
+    For each frame the daily loss differential (mean |error| of a minus b) is
+    computed as in ``diebold_mariano``; the differentials are averaged over the
+    frames per delivery day (days present in all frames), and the resulting
+    daily series is tested with the same Newey-West variance. One test, so one
+    decision for the whole group, without a multiple-testing correction."""
+    diffs = []
+    for fc in fcs:
+        g = fc.groupby("delivery_day")
+        diffs.append(g.apply(lambda x: (x[model_a] - x["actual"]).abs().mean())
+                     - g.apply(lambda x: (x[model_b] - x["actual"]).abs().mean()))
+    d = pd.concat(diffs, axis=1).dropna().mean(axis=1).to_numpy()
+    n, mean = len(d), d.mean()
+    dc = d - mean
+    var = dc @ dc / n
+    for k in range(1, 8):
+        var += 2 * (1 - k / 8) * (dc[k:] @ dc[:-k]) / n
+    stat = mean / np.sqrt(var / n)
+    return float(stat), float(2 * (1 - stats.norm.cdf(abs(stat))))

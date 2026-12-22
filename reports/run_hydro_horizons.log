@@ -1,0 +1,10 @@
+h=2 (1547s): ensemble 24.30 -> 24.08  bias -9.86 -> -8.68  DM -1.43 p 0.152
+h=3 (1614s): ensemble 26.71 -> 26.33  bias -12.27 -> -10.66  DM -1.94 p 0.052
+h=4 (1573s): ensemble 29.22 -> 28.77  bias -14.24 -> -12.22  DM -1.93 p 0.053
+h=5 (1371s): ensemble 31.89 -> 31.20  bias -15.88 -> -13.29  DM -2.19 p 0.029
+h=6 (1276s): ensemble 33.54 -> 32.88  bias -17.03 -> -14.49  DM -1.94 p 0.052
+
+pooled ensemble h=2..6: DM -2.38  p 0.0175; significantly worse horizons: []
+pooled lear: DM -0.44  p 0.6623
+pooled gbm: DM -2.30  p 0.0216
+DECISION: switch horizons 2-7 to the hydro balance
