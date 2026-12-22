@@ -304,7 +304,7 @@ Modellen slår naivt på alla horisonter, men skill faller snabbt. Det största 
 
 ### 8.1 GitHub Actions (`.github/workflows/daily_forecast.yml`)
 
-Jobbet körs tre gånger per dag (`daily_forecast.yml:19-22`):
+Jobbet gör två saker per dag:
 
 * **Morgonprognosen, många startförsök från kvällen före.** GitHub startar schemalagda jobb 5–9 timmar för sent. `scripts/plan_run.py` tittar därför på klockan: det första försöket som startar mellan 07:00 UTC och gate closure gör prognosen, de övriga avslutas direkt.
 * **12:20 UTC, efter auktionen** (13:20 vintertid): hämtar bara de publicerade SE3-priserna och bygger om dashboarden (`daily_forecast.yml:61-63`), så att man ser utfallet samma dag.

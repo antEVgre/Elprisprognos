@@ -625,7 +625,7 @@ weather input taken from the 00 UTC runs of the issue day instead of runs ≥ 48
 * `blend_fresh`: the hour-by-hour mean of five models' 00 UTC runs (ECMWF IFS, ICON-EU, GFS,
   ARPEGE Europe, UK Met Office 10 km). On 2026-12-19 Open-Meteo had ECMWF, GFS, ARPEGE and UKMO
   runs complete 4.5–7 hours after initialisation, so the 00 UTC runs are normally in when the
-  forecast run (ICON-EU's timing was not checked); a model whose run is missing on a morning is
+  forecast is made (ICON-EU's timing was not checked); a model whose run is missing on a morning is
   simply left out of that day's blend. Before the other models' archive starts (April 2026)
   the training history is ECMWF alone; each morning also backfills 12 older runs per model, so
   the blend's own history fills in over about three weeks.
