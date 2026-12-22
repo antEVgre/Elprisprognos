@@ -585,7 +585,9 @@ Every morning before gate closure a GitHub Actions job
 ([`daily_forecast.yml`](.github/workflows/daily_forecast.yml)) refreshes the last three
 weeks of every source, re-estimates the models, forecasts the next 7 days with 5–95 %
 quantiles and commits the result to [`live/`](live/). A second run at 13:20 CET adds the
-published auction prices to the dashboard.
+published auction prices to the dashboard. GitHub starts scheduled jobs 5–9 hours late, so the workflow has
+many slots from the evening before; [`plan_run.py`](scripts/plan_run.py) lets the first one that starts
+between 07:00 UTC and gate closure make the forecast and stops the others.
 
 * `live/forecasts.parquet`: every forecast with its horizon and issue time. Seeded with
   the backtest of every horizon so that the quantiles have 182 days to calibrate on. Only
@@ -622,14 +624,14 @@ weather input taken from the 00 UTC runs of the issue day instead of runs ≥ 48
 * `ecmwf_fresh`: ECMWF IFS alone, exactly as in the backtest above;
 * `blend_fresh`: the hour-by-hour mean of five models' 00 UTC runs (ECMWF IFS, ICON-EU, GFS,
   ARPEGE Europe, UK Met Office 10 km). On 2026-12-19 Open-Meteo had ECMWF, GFS, ARPEGE and UKMO
-  runs complete 4.5–7 hours after initialisation, so the 00 UTC runs are in before the 08:45 UTC
-  forecast run (ICON-EU's timing was not checked); a model whose run is missing on a morning is
+  runs complete 4.5–7 hours after initialisation, so the 00 UTC runs are normally in when the
+  forecast is made (ICON-EU's timing was not checked); a model whose run is missing on a morning is
   simply left out of that day's blend. Before the other models' archive starts (April 2026)
   the training history is ECMWF alone; each morning also backfills 12 older runs per model, so
   the blend's own history fills in over about three weeks.
 
-If the issue day's run is not out yet (the 06:15 UTC backup run), the run from the day before is
-used for those hours; the 08:45 run then replaces the shadow forecast. Shadow forecasts never
+If the issue day's run is not out yet when the forecast is made, the run from the day before is
+used for those hours. Shadow forecasts never
 feed the published forecast. They are stored in `live/shadow.parquet` with the same gate-closure
 rule as live forecasts and scored on the dashboard against the live day-ahead forecast
 (`live/shadow_scores.csv`). **Decision rule, fixed before the first shadow forecast:** a variant
