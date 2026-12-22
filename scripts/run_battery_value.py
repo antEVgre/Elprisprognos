@@ -40,6 +40,7 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.dates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -133,11 +134,13 @@ def plot(tables: dict, profit: pd.DataFrame, bench: str, path: Path) -> None:
     ax.set_xlabel("Share of perfect-foresight profit, % (95 % interval)")
     ax.set_title("Test year: how much each forecast captures", fontsize=10, loc="left")
     cum = profit[[PERFECT, PROD, bench]].cumsum() * SEK_PER_EUR / 1000
-    for c, color in zip(cum, ["#333333", "#1F5FA8", "#8C8C8C"]):
+    for c, color, dy in zip(cum, ["#333333", "#1F5FA8", "#8C8C8C"], [0, 5, -9]):
         bx.plot(cum.index, cum[c], color=color, lw=1.6)
-        bx.annotate(f"{c}\n{cum[c].iloc[-1]:.0f} kSEK", (cum.index[-1], cum[c].iloc[-1]), xytext=(5, 0),
+        bx.annotate(f"{c}\n{cum[c].iloc[-1]:.0f} kSEK", (cum.index[-1], cum[c].iloc[-1]), xytext=(5, dy),
                     textcoords="offset points", va="center", color=color, fontsize=8)
     bx.set_xlim(cum.index[0], cum.index[-1] + pd.Timedelta(days=95))
+    bx.set_xticks(pd.date_range("2026-01-01", cum.index[-1], freq="2MS"))
+    bx.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b %Y"))
     bx.set_ylabel("kSEK, cumulative")
     bx.set_title("Profit after wear, 1 MW / 2 MWh in SE3", fontsize=10, loc="left")
     for x in (ax, bx):
