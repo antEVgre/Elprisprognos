@@ -1,10 +1,11 @@
 # Daily SE3 forecast for the next 7 days, issued before day-ahead gate closure (12:00 CET/CEST).
 #
-# 08:45 UTC = 09:45 CET in winter, 10:45 CEST in summer. GitHub may start
-# scheduled jobs late (hours, at busy times) or skip them, so an earlier 06:15 UTC
-# run is a backup; the later run replaces it when it finishes in time. Every
-# forecast stores its issue time, only those finished before gate closure count
-# as "live", and a late run never overwrites a live forecast.
+# GitHub starts scheduled jobs hours late (5-9 hours in December 2026) or skips them, so
+# one slot timed for the morning always missed the auction. There are therefore many slots
+# from the evening before; scripts/plan_run.py checks the clock and the store, the first
+# slot that starts between 07:00 UTC and gate closure makes the forecast and the others
+# stop at once. Every forecast stores its issue time, only those finished before gate
+# closure count as "live", and a late run never overwrites a live forecast.
 #
 # Also runs two shadow day-ahead models on fresher weather (live/shadow.parquet; see the
 # README, "Shadow test"); they never change the published forecast.
@@ -20,8 +21,8 @@ name: Daily forecast
 
 on:
   schedule:
-    - cron: "15 6 * * *"    # backup forecast, in case the next one is delayed
-    - cron: "45 8 * * *"    # forecast for tomorrow, before gate closure
+    - cron: "17,47 0-9 * * *"   # morning slots: the first one in time forecasts, the rest skip
+    - cron: "17,47 21-23 * * *"
     - cron: "20 12 * * *"   # 13:20 CET / 14:20 CEST: add the published auction prices
   workflow_dispatch:
 
@@ -38,8 +39,12 @@ jobs:
   forecast:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main     # newest store, also when this run has waited in the queue
 
       - uses: actions/setup-python@v5
         with:
@@ -48,7 +53,19 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Decide what to do
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then mode="mode=forecast"
+          elif [ "$SCHEDULE" = "20 12 * * *" ]; then mode="mode=actuals"
+          else mode=$(python scripts/plan_run.py); fi
+          echo "$mode" | tee -a "$GITHUB_OUTPUT"
+
       - name: Restore data cache
+        if: steps.plan.outputs.mode != 'skip'
         uses: actions/cache/restore@v4
         with:
           path: data
@@ -56,23 +73,24 @@ jobs:
           restore-keys: data-
 
       - name: Forecast tomorrow and rebuild dashboard
-        if: github.event.schedule != '20 12 * * *'
+        if: steps.plan.outputs.mode == 'forecast'
         env:
           ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
         run: python scripts/forecast_live.py
 
       - name: Add published prices and rebuild dashboard
-        if: github.event.schedule == '20 12 * * *'
+        if: steps.plan.outputs.mode == 'actuals'
         run: python scripts/forecast_live.py --actuals-only
 
       - name: Save data cache
-        if: always()
+        if: always() && (steps.plan.outputs.mode == 'forecast' || steps.plan.outputs.mode == 'actuals')
         uses: actions/cache/save@v4
         with:
           path: data
           key: data-${{ github.run_id }}
 
       - name: Commit forecast
+        if: steps.plan.outputs.mode != 'skip'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -82,16 +100,19 @@ jobs:
           git push
 
       - name: Prepare Pages site
+        if: steps.plan.outputs.mode != 'skip'
         run: |
           mkdir -p site
           cp live/dashboard.html site/index.html
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.plan.outputs.mode != 'skip'
         with:
           path: site
 
   deploy:
     needs: forecast
+    if: needs.forecast.outputs.mode != 'skip'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

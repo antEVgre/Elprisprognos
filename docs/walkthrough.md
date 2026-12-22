@@ -306,8 +306,7 @@ Modellen slår naivt på alla horisonter, men skill faller snabbt. Det största 
 
 Jobbet körs tre gånger per dag (`daily_forecast.yml:19-22`):
 
-* **06:15 UTC, reserv.** GitHub kan starta schemalagda jobb timmar för sent eller hoppa över dem. Reservkörningen ser till att det finns en prognos i tid även då.
-* **08:45 UTC, huvudprognosen** (09:45 vintertid, 10:45 sommartid), före gate closure kl. 12. Ersätter reservens prognos om den blir klar i tid.
+* **Morgonprognosen, många startförsök från kvällen före.** GitHub startar schemalagda jobb 5–9 timmar för sent. `scripts/plan_run.py` tittar därför på klockan: det första försöket som startar mellan 07:00 UTC och gate closure gör prognosen, de övriga avslutas direkt.
 * **12:20 UTC, efter auktionen** (13:20 vintertid): hämtar bara de publicerade SE3-priserna och bygger om dashboarden (`daily_forecast.yml:61-63`), så att man ser utfallet samma dag.
 
 Varje körning återställer `data/` från Actions-cachen (`daily_forecast.yml:48-53`) så att bara de senaste tre veckorna behöver hämtas, committar `live/` och publicerar dashboarden på GitHub Pages (`daily_forecast.yml:72-98`).
