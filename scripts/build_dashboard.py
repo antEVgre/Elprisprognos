@@ -359,7 +359,7 @@ def build(root: Path = ROOT) -> Path:
     qb = quarter_board(root / "live", qm, fc)
     if qb:
         dm = f"{qb['dm_p']:.2f}" if pd.notna(qb["dm_p"]) else f"shown from {MIN_DAYS_DM} days"
-        quarter_live = (f"Live so far: {qb['days']} days, MAE {qb['mae']:.1f} against {qb['mae_flat']:.1f} "
+        quarter_live = (f"Live so far: {qb['days']} day{'s' if qb['days'] != 1 else ''}, MAE {qb['mae']:.1f} against {qb['mae_flat']:.1f} "
                         f"for the hourly forecast, DM p {dm}.")
     else:
         quarter_live = "No settled live day yet."
