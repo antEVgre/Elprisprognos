@@ -410,6 +410,21 @@ Modellen är snittet av tre sannolikheter: prisprognosens egen, LightGBM på kna
 
 Varför kan sannolikheten vara bättre utan att prisprognosen blir det? MAE belönar *medianen*. Är risken för en topp 30 % ligger medianen fortfarande i det normala läget, och då är rätt punktprognos nästan densamma som förut. Informationen om risken finns i fördelningens svans och syns inte i en enda siffra. För en batteriägare eller en handlare är det ändå den som avgör om man ska spara energi till kl. 17.
 
+### Vad prognosen är värd: ett batteri som handlar på den (`battery.py`)
+
+Hittills har allt mätts i MAE. Här får ett batteri (1 MW / 2 MWh, 85 % verkningsgrad, 10 EUR/MWh i slitage) planera dygnet på prognosen före budstoppet och få betalt enligt de priser auktionen faktiskt gav. Måttstocken är samma batteri med facit i hand.
+
+**Batteriet bryr sig om ordningen, inte nivån.** Lägger du 25 EUR/MWh på alla timmar i prognosen blir planen nästan densamma. (Bara nästan: förlusterna i batteriet köps till det pris som gäller, så nivån spelar en liten roll.) Därför säger MAE dåligt vad prognosen är värd.
+
+* **Prognosen är värd pengar:** 84 % av det möjliga, mot 77 % för den bästa enkla planen (snittet av de senaste sju dagarna). Det är cirka 37 000 kr mer per MW och år (p < 0,001).
+* **Halva felet gav bara 9 % mer pengar.** Dygnsformen är ganska stabil, och den räcker långt. Under Q4 2026 var modellen inte bättre än sjudagarssnittet alls.
+* **Topprisken gav ingenting** (p = 0,95). Tanken var god: med låsta volymer är vinsten linjär i priset, så ett riskneutralt batteri behöver det *förväntade* priset, medan vår prognos ligger närmare medianen. Men timmen med högst risk är nästan alltid en som planen redan säljer i (96 % av dagarna med förhöjd risk), så planen blir identisk tre dagar av fyra.
+* **Kvartspriserna är nästa stora sak.** Med facit i hand ger 15-minuterspriser 13,6 % mer än timmedel. Det är mer än hela vårt försprång mot sjudagarssnittet.
+
+**Så fungerar optimeringen.** Varje timme har två variabler, laddning och urladdning. Energin i batteriet är summan av allt som hänt hittills och måste ligga mellan 0 och 2 MWh. Det är ett linjärt program. Undantaget är negativa priser: då skulle modellen vilja ladda och ladda ur samtidigt för att få betalt för förlusterna, vilket ett batteri inte kan. Då läggs en binär variabel till per timme.
+
+**Läs inte kronorna som en intäktskalkyl.** Nätavgifter, skatt, balansansvar, investering och stödtjänster saknas. Det är skillnaden *mellan* prognoserna som är resultatet.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.
@@ -457,6 +472,7 @@ Välj en ny drivare som du tror bär *ny* information enligt lärdomen i avsnitt
 * Ditt bästa resultat har ett lägre pinball-värde men sämre täckning än det du valde. Varför valde du så?
 * Varför gav kärnkraftsavbrott ingenting, fast kärnkraften är så stor i SE3?
 * Varför en separat modell per horisont i stället för att köra dagen-före-modellen flera gånger på sina egna prognoser?
+* Din modell halverar felet men ger batteriet bara 9 % mer. Varför, och vilket mått skulle du optimera mot i stället?
 
 ---
 

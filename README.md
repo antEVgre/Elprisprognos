@@ -10,7 +10,8 @@ stage 2b (ENTSO-E fundamentals: load forecast, nuclear output, hydro reservoirs,
 neighbouring zones), stage 2c (nuclear outages from REMIT UMMs, point-in-time) and
 stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) and stage 2d (own wind/solar
 forecasts and German residual load, see *Wind, solar and German residual load*) done. Stage 4, a
-daily live forecast with a dashboard, runs on GitHub Actions (see *Live forecast*).
+daily live forecast with a dashboard, runs on GitHub Actions (see *Live forecast*). A battery that
+trades on the forecast captures 84 % of the profit of perfect foresight (see *What the forecast is worth*).
 
 A step-by-step walkthrough of the code, the market mechanisms behind each choice and exercises (in Swedish) is in [`docs/walkthrough.md`](docs/walkthrough.md).
 
@@ -590,6 +591,74 @@ worse.
 * The test year has now been used for about fourteen comparisons. The live scores per horizon on
   the dashboard are the real check.
 
+### What the forecast is worth: a battery trading on it
+
+MAE says how far off the forecast is, not what it is good for. Here a battery plans its day on each
+forecast before gate closure and is paid the prices the auction actually gave
+([`battery.py`](src/elprisprognos/battery.py),
+[`scripts/run_battery_value.py`](scripts/run_battery_value.py)). The yardstick is the same battery
+with perfect foresight.
+
+**Battery:** 1 MW / 2 MWh, 85 % round trip, 10 EUR per MWh discharged for wear (our assumption),
+empty at midnight, price taker, day-ahead only. The plan is a small linear programme per day.
+SEK at 11.0 per EUR, about the average rate in both years.
+
+**Fixed before the test year:** the simple benchmark (the mean of the last 7 days earned most of the
+four on validation), the candidate using the spike risk, and two decision rules.
+
+| Forecast behind the plan | Validation: share of perfect foresight | Test: share of perfect foresight (95 % interval) | Test profit, kSEK per MW and year | Test MAE, EUR/MWh |
+|---|---|---|---|---|
+| Perfect foresight | 100 % | 100 % | 534 | 0 |
+| **Production (LEAR + LightGBM)** | **84.5 %** | **84.2 %** (82–87) | **449** | 17.4 |
+| Production + spike risk | 84.8 % | 84.2 % (82–87) | 449 | 17.2 |
+| Production, expected price | 83.5 % | 84.9 % (83–87) | 453 | 17.2 |
+| LEAR alone | 79.2 % | 82.9 % (80–86) | 442 | 18.5 |
+| LightGBM alone | 81.7 % | 79.5 % (76–83) | 424 | 18.9 |
+| Benchmark: mean of last 7 days | 76.9 % | 77.3 % (73–81) | 412 | 33.5 |
+| Weekday rule | 71.6 % | 68.7 % (65–73) | 367 | 33.8 |
+| Yesterday (D-1) | 66.1 % | 66.0 % (62–70) | 352 | 32.3 |
+| Last week (D-7) | 66.6 % | 65.3 % (62–70) | 348 | 40.9 |
+
+![Battery value](reports/battery_value.png)
+
+* **Rule 1 passes: the forecast earns money.** 3,356 EUR (about 37 kSEK) more per MW and year than
+  the best simple plan, +9 % (DM p < 0.001; validation +10 %, p < 0.001). It captures 84 % of what
+  was possible in both years.
+* **Half the error is worth 9 % more money.** MAE is 48 % lower than the benchmark's, profit 9 % higher.
+  A battery needs to know *which* hours are cheap and expensive, not the price itself, and the average
+  daily shape already gives most of that. D-7 has a 27 % higher MAE than D-1 and earns practically the same.
+* **Rule 2 fails: the spike risk adds nothing here** (+10 EUR per year, p = 0.95; validation +134,
+  p = 0.52). The riskiest hour is nearly always one the plan already sells in (96 % of the 132 days with a
+  risk above 30 %), so raising its price changes little: the plan is identical on 75 % of all days. The probability may still matter where a choice has to be made *between* uses, such as
+  holding energy back for the intraday or reserve markets. That is not tested.
+* **The edge disappeared in Q4 2026**, the most expensive quarter: both plans captured 74 %. The
+  model was better in Q1–Q3 (88 % against 79 % over the three quarters). Losses against perfect
+  foresight are concentrated: the 18 worst days (5 %) make up 28 % of them.
+* **It is an average, not a daily win.** The forecast beat the benchmark on 57 % of days and lost to it on
+  39 %. It lost money outright on 24 days of the year, the benchmark on 44.
+
+| Test year, other batteries | Perfect foresight, kSEK per MW | Production captures | Benchmark captures | p, rule 1 | p, rule 2 |
+|---|---|---|---|---|---|
+| 1 h (1 MWh) | 288 | 82 % | 75 % | 0.001 | 0.48 |
+| 4 h (4 MWh) | 890 | 86 % | 79 % | < 0.001 | 0.46 |
+| Round trip 90 % / 80 % | 587 / 482 | 86 % / 82 % | 79 % / 75 % | < 0.001 | 0.75 / 0.015 |
+| Wear 0 / 30 EUR per MWh | 643 / 357 | 87 % / 72 % | 83 % / 62 % | < 0.001 | 0.71 / 0.026 |
+
+* Rule 1 holds for every battery tried. The spike risk helps only when trading is expensive (80 %
+  efficiency or high wear cost), when the question becomes *whether* to trade at all. Two low p-values out of
+  six in a sensitivity table are a hint, not a result.
+* **15-minute prices are worth more than our edge over the benchmark.** Perfect foresight on quarter-hours earns
+  13.6 % more than on hourly means. Our forecast is hourly and collects none of it, which makes
+  the shape within the hour the most promising next step.
+* **Not a business case.** No grid fees, taxes, balancing costs, investment or outages, and no reserve
+  or intraday markets. A real plan would also look past midnight. The comparison *between* forecasts is the
+  result; the level is not a revenue estimate. In a German study with the same size and
+  efficiency, [Electricity Maps](https://www.electricitymaps.com/resources/publications/bess-forecast-accuracy-day-ahead-revenue-capture)
+  reports 90.7 % for its forecast and also finds MAE a poor guide to revenue; market and rules differ, so
+  the figures are not directly comparable.
+* The validation base differs from production (no-weather LEAR, as in the spike experiment), and the
+  test year has been used for many model comparisons before this one.
+
 ## Forecasts 2–7 days ahead
 
 Day-ahead is what the auction needs, but a trader or a battery operator also plans the rest of
@@ -780,6 +849,7 @@ python scripts/run_backtest.py          # downloads data to data/, writes report
 python scripts/run_probabilistic.py     # quantile forecasts (after run_backtest.py)
 python scripts/run_res_experiment.py    # wind/solar + residual load experiment (~25 min download first)
 python scripts/run_spike_experiment.py  # price-spike model (~15 min first time)
+python scripts/run_battery_value.py     # what the forecast is worth to a battery (after the spike experiment)
 python -m pytest tests
 ```
 
@@ -807,6 +877,7 @@ src/elprisprognos/renewables.py own wind/solar forecasts, German residual load (
 src/elprisprognos/weather_runs.py 00 UTC runs of D-1 and D-2 per model, multi-model blend (Single Runs API)
 src/elprisprognos/hydro.py     hydro balance: reservoir deviation from normal (point-in-time)
 src/elprisprognos/spikes.py    price-spike probability: threshold, features, classifiers, scores
+src/elprisprognos/battery.py   battery plan on a forecast, settled at actual prices
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
@@ -819,6 +890,7 @@ scripts/plot_hydro.py          hydro balance vs SE3 price figure
 scripts/run_transmission_experiment.py  transmission outages: with vs without, DM tests
 scripts/run_flowbased_experiment.py  flow-based net positions: with vs without vs short-window control
 scripts/run_spike_experiment.py  price-spike model vs the production forecast
+scripts/run_battery_value.py   battery profit per forecast, sensitivities, figure
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)
@@ -860,8 +932,9 @@ tests/                         leakage and DST tests
   the neighbour prices (see *Gas price*).
 * Quantiles are post-processed from point forecasts with a fixed 182-day window; they react
   to a new volatility regime only as fast as the window fills. Intervals are per hour, so
-  they say nothing about the joint behaviour of hours (e.g. the daily spread a battery
-  trades on); that would need scenarios (e.g. a copula over hours).
-* Hourly averages hide the 15-minute shape after October 2025.
+  they say nothing about the joint behaviour of hours. A risk-neutral battery does not need it
+  (its profit is linear in prices), but the *risk* of a plan does; that would need scenarios (e.g. a copula over hours).
+* Hourly averages hide the 15-minute shape after October 2025. For a battery that shape was worth
+  13.6 % extra profit with perfect foresight in the test year.
 * One validation year and one test year; results may differ in other regimes
   (e.g. the 2022 energy crisis).

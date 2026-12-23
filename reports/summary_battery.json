@@ -1,0 +1,349 @@
+{
+  "battery": {
+    "power": 1.0,
+    "energy": 2.0,
+    "efficiency": 0.85,
+    "wear": 10.0
+  },
+  "sek_per_eur": 11.0,
+  "validation": {
+    "benchmark": "mean of last 7 days",
+    "candidate": "production + spike risk",
+    "rules": [
+      {
+        "a": "production",
+        "b": "mean of last 7 days",
+        "eur_per_year": 3499.8302737229087,
+        "p": 1.0811142742021685e-07
+      },
+      {
+        "a": "production + spike risk",
+        "b": "production",
+        "eur_per_year": 134.1100801422216,
+        "p": 0.5212790184752063
+      }
+    ],
+    "forecasts": {
+      "yesterday (D-1)": {
+        "profit_eur": 30358.3537,
+        "capture": 0.6605,
+        "capture_lo": 0.6166,
+        "capture_hi": 0.7013,
+        "MAE": 25.0164,
+        "rank_corr": 0.6435,
+        "cycles_per_day": 1.4016,
+        "loss_days": 47.0
+      },
+      "last week (D-7)": {
+        "profit_eur": 30600.0705,
+        "capture": 0.6658,
+        "capture_lo": 0.6169,
+        "capture_hi": 0.7098,
+        "MAE": 34.8541,
+        "rank_corr": 0.6736,
+        "cycles_per_day": 1.4056,
+        "loss_days": 45.0
+      },
+      "weekday rule": {
+        "profit_eur": 32904.4282,
+        "capture": 0.7159,
+        "capture_lo": 0.6634,
+        "capture_hi": 0.7621,
+        "MAE": 26.0642,
+        "rank_corr": 0.6878,
+        "cycles_per_day": 1.4158,
+        "loss_days": 39.0
+      },
+      "mean of last 7 days": {
+        "profit_eur": 35348.5864,
+        "capture": 0.7691,
+        "capture_lo": 0.7312,
+        "capture_hi": 0.803,
+        "MAE": 27.9793,
+        "rank_corr": 0.7448,
+        "cycles_per_day": 1.623,
+        "loss_days": 44.0
+      },
+      "LEAR alone": {
+        "profit_eur": 36384.5486,
+        "capture": 0.7916,
+        "capture_lo": 0.7592,
+        "capture_hi": 0.8195,
+        "MAE": 17.2629,
+        "rank_corr": 0.777,
+        "cycles_per_day": 1.4958,
+        "loss_days": 34.0
+      },
+      "LightGBM alone": {
+        "profit_eur": 37559.6902,
+        "capture": 0.8172,
+        "capture_lo": 0.7918,
+        "capture_hi": 0.8407,
+        "MAE": 14.6236,
+        "rank_corr": 0.8355,
+        "cycles_per_day": 1.2418,
+        "loss_days": 20.0
+      },
+      "production": {
+        "profit_eur": 38848.4167,
+        "capture": 0.8452,
+        "capture_lo": 0.8218,
+        "capture_hi": 0.8654,
+        "MAE": 14.9678,
+        "rank_corr": 0.8328,
+        "cycles_per_day": 1.4379,
+        "loss_days": 28.0
+      },
+      "production + spike risk": {
+        "profit_eur": 38982.5268,
+        "capture": 0.8481,
+        "capture_lo": 0.8226,
+        "capture_hi": 0.8709,
+        "MAE": 14.4773,
+        "rank_corr": 0.8367,
+        "cycles_per_day": 1.4828,
+        "loss_days": 28.0
+      },
+      "production, expected price": {
+        "profit_eur": 38390.3599,
+        "capture": 0.8353,
+        "capture_lo": 0.8074,
+        "capture_hi": 0.858,
+        "MAE": 14.9558,
+        "rank_corr": 0.8222,
+        "cycles_per_day": 1.5682,
+        "loss_days": 30.0
+      },
+      "perfect foresight": {
+        "profit_eur": 45961.9044,
+        "capture": 1.0,
+        "capture_lo": 1.0,
+        "capture_hi": 1.0,
+        "MAE": 0.0,
+        "rank_corr": 1.0,
+        "cycles_per_day": 1.4016,
+        "loss_days": 0.0
+      }
+    }
+  },
+  "test": {
+    "benchmark": "mean of last 7 days",
+    "candidate": "production + spike risk",
+    "rules": [
+      {
+        "a": "production",
+        "b": "mean of last 7 days",
+        "eur_per_year": 3355.9362645611136,
+        "p": 2.1302893499629123e-05
+      },
+      {
+        "a": "production + spike risk",
+        "b": "production",
+        "eur_per_year": 10.315308752513616,
+        "p": 0.9470383306245955
+      }
+    ],
+    "forecasts": {
+      "yesterday (D-1)": {
+        "profit_eur": 32012.4016,
+        "capture": 0.6599,
+        "capture_lo": 0.6174,
+        "capture_hi": 0.6968,
+        "MAE": 32.2773,
+        "rank_corr": 0.6154,
+        "cycles_per_day": 1.36,
+        "loss_days": 51.0
+      },
+      "last week (D-7)": {
+        "profit_eur": 31666.3722,
+        "capture": 0.6528,
+        "capture_lo": 0.6167,
+        "capture_hi": 0.6961,
+        "MAE": 40.8499,
+        "rank_corr": 0.6537,
+        "cycles_per_day": 1.36,
+        "loss_days": 49.0
+      },
+      "weekday rule": {
+        "profit_eur": 33339.183,
+        "capture": 0.6873,
+        "capture_lo": 0.6473,
+        "capture_hi": 0.7318,
+        "MAE": 33.8396,
+        "rank_corr": 0.6569,
+        "cycles_per_day": 1.3718,
+        "loss_days": 46.0
+      },
+      "mean of last 7 days": {
+        "profit_eur": 37479.0927,
+        "capture": 0.7726,
+        "capture_lo": 0.7338,
+        "capture_hi": 0.8059,
+        "MAE": 33.5484,
+        "rank_corr": 0.7505,
+        "cycles_per_day": 1.4747,
+        "loss_days": 44.0
+      },
+      "LEAR alone": {
+        "profit_eur": 40213.4693,
+        "capture": 0.829,
+        "capture_lo": 0.8015,
+        "capture_hi": 0.8587,
+        "MAE": 18.5317,
+        "rank_corr": 0.8342,
+        "cycles_per_day": 1.4497,
+        "loss_days": 27.0
+      },
+      "LightGBM alone": {
+        "profit_eur": 38587.8946,
+        "capture": 0.7955,
+        "capture_lo": 0.7625,
+        "capture_hi": 0.8278,
+        "MAE": 18.8643,
+        "rank_corr": 0.8223,
+        "cycles_per_day": 1.3375,
+        "loss_days": 29.0
+      },
+      "production": {
+        "profit_eur": 40835.029,
+        "capture": 0.8418,
+        "capture_lo": 0.8186,
+        "capture_hi": 0.8688,
+        "MAE": 17.3912,
+        "rank_corr": 0.8501,
+        "cycles_per_day": 1.395,
+        "loss_days": 24.0
+      },
+      "production + spike risk": {
+        "profit_eur": 40845.3443,
+        "capture": 0.842,
+        "capture_lo": 0.8182,
+        "capture_hi": 0.87,
+        "MAE": 17.1546,
+        "rank_corr": 0.8513,
+        "cycles_per_day": 1.4123,
+        "loss_days": 24.0
+      },
+      "production, expected price": {
+        "profit_eur": 41166.6252,
+        "capture": 0.8487,
+        "capture_lo": 0.8256,
+        "capture_hi": 0.8732,
+        "MAE": 17.2382,
+        "rank_corr": 0.849,
+        "cycles_per_day": 1.442,
+        "loss_days": 27.0
+      },
+      "perfect foresight": {
+        "profit_eur": 48507.874,
+        "capture": 1.0,
+        "capture_lo": 1.0,
+        "capture_hi": 1.0,
+        "MAE": 0.0,
+        "rank_corr": 1.0,
+        "cycles_per_day": 1.3627,
+        "loss_days": 0.0
+      }
+    }
+  },
+  "sensitivity": {
+    "1 h battery (1 MWh)": {
+      "perfect_eur": 26200.5471,
+      "production_eur": 21508.8204,
+      "production": 0.8209,
+      "benchmark": 0.7468,
+      "candidate": 0.8176,
+      "p_rule1": 0.0005,
+      "p_rule2": 0.4752,
+      "cycles_per_day": 1.444
+    },
+    "4 h battery (4 MWh)": {
+      "perfect_eur": 80885.2152,
+      "production_eur": 69954.9921,
+      "production": 0.8649,
+      "benchmark": 0.7854,
+      "candidate": 0.8663,
+      "p_rule1": 0.0,
+      "p_rule2": 0.4612,
+      "cycles_per_day": 1.2616
+    },
+    "round trip 90 %": {
+      "perfect_eur": 53373.1102,
+      "production_eur": 45760.4367,
+      "production": 0.8574,
+      "benchmark": 0.7928,
+      "candidate": 0.8564,
+      "p_rule1": 0.0,
+      "p_rule2": 0.7472,
+      "cycles_per_day": 1.479
+    },
+    "round trip 80 %": {
+      "perfect_eur": 43792.5782,
+      "production_eur": 35936.3883,
+      "production": 0.8206,
+      "benchmark": 0.753,
+      "candidate": 0.8267,
+      "p_rule1": 0.0001,
+      "p_rule2": 0.0145,
+      "cycles_per_day": 1.3258
+    },
+    "no wear cost": {
+      "perfect_eur": 58443.9737,
+      "production_eur": 50804.1796,
+      "production": 0.8693,
+      "benchmark": 0.8284,
+      "candidate": 0.8702,
+      "p_rule1": 0.0003,
+      "p_rule2": 0.7106,
+      "cycles_per_day": 1.6491
+    },
+    "wear 30 EUR/MWh": {
+      "perfect_eur": 32461.1885,
+      "production_eur": 23319.9558,
+      "production": 0.7184,
+      "benchmark": 0.6242,
+      "candidate": 0.7351,
+      "p_rule1": 0.0,
+      "p_rule2": 0.0256,
+      "cycles_per_day": 1.0392
+    }
+  },
+  "quarter_hour": {
+    "days": 363,
+    "quarter_eur": 55017.63920120245,
+    "hourly_eur": 48444.36907635648,
+    "gain": 0.13568697972896282
+  },
+  "by_quarter": {
+    "2025Q4": {
+      "perfect foresight": 809.3,
+      "production": 481.3,
+      "mean of last 7 days": 550.3,
+      "production + spike risk": 462.9
+    },
+    "2026Q1": {
+      "perfect foresight": 9803.7,
+      "production": 8393.1,
+      "mean of last 7 days": 6678.4,
+      "production + spike risk": 8224.0
+    },
+    "2026Q2": {
+      "perfect foresight": 12662.1,
+      "production": 11432.7,
+      "mean of last 7 days": 10250.1,
+      "production + spike risk": 11554.2
+    },
+    "2026Q3": {
+      "perfect foresight": 13141.1,
+      "production": 11559.8,
+      "mean of last 7 days": 11041.8,
+      "production + spike risk": 11564.2
+    },
+    "2026Q4": {
+      "perfect foresight": 12091.7,
+      "production": 8968.1,
+      "mean of last 7 days": 8958.5,
+      "production + spike risk": 9040.0
+    }
+  }
+}
