@@ -11,7 +11,8 @@ neighbouring zones), stage 2c (nuclear outages from REMIT UMMs, point-in-time) a
 stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) and stage 2d (own wind/solar
 forecasts and German residual load, see *Wind, solar and German residual load*) done. Stage 4, a
 daily live forecast with a dashboard, runs on GitHub Actions (see *Live forecast*). A battery that
-trades on the forecast captures 84 % of the profit of perfect foresight (see *What the forecast is worth*).
+trades on the forecast captures 84 % of the profit of perfect foresight (see *What the forecast is worth*). Tomorrow's price is also
+forecast per 15 minutes (see *A price per 15 minutes*).
 
 A step-by-step walkthrough of the code, the market mechanisms behind each choice and exercises (in Swedish) is in [`docs/walkthrough.md`](docs/walkthrough.md).
 
@@ -648,8 +649,8 @@ four on validation), the candidate using the spike risk, and two decision rules.
   efficiency or high wear cost), when the question becomes *whether* to trade at all. Two low p-values out of
   six in a sensitivity table are a hint, not a result.
 * **15-minute prices are worth more than our edge over the benchmark.** Perfect foresight on quarter-hours earns
-  13.6 % more than on hourly means. Our forecast is hourly and collects none of it, which makes
-  the shape within the hour the most promising next step.
+  13.6 % more than on hourly means. Our forecast is hourly and collects none of it, which made
+  the shape within the hour the next step (see *A price per 15 minutes*).
 * **Not a business case.** No grid fees, taxes, balancing costs, investment or outages, and no reserve
   or intraday markets. A real plan would also look past midnight. The comparison *between* forecasts is the
   result; the level is not a revenue estimate. In a German study with the same size and
@@ -658,6 +659,49 @@ four on validation), the candidate using the spike risk, and two decision rules.
   the figures are not directly comparable.
 * The validation base differs from production (no-weather LEAR, as in the spike experiment), and the
   test year has been used for many model comparisons before this one.
+
+### A price per 15 minutes: +5.5 % battery profit, live
+
+The auction has cleared in 15-minute steps since 1 October 2025, and prices move a lot *within* the hour:
+about 5 EUR/MWh from the hourly mean on average, most in the morning and evening ramps. Demand and solar
+ramp through the hour while many plants and much of the cross-border trade move in hourly blocks. When the price is rising,
+the first quarter of the hour is cheap and the last one expensive; when it is falling, the reverse.
+
+Fifteen months of history is too little to retrain the hourly models on, so the forecast is split
+([`quarters.py`](src/elprisprognos/quarters.py),
+[`scripts/run_quarter_experiment.py`](scripts/run_quarter_experiment.py)): **hourly forecast + shape within the
+hour**, where the shape sums to zero. The hourly forecast is unchanged. The shape is learnt from the
+steps between hours in the price, load, German residual load and wind/solar forecasts, and from the shapes of the last 14 days,
+with a refit every day on earlier days only.
+
+**Fixed before the test half:** the model (lowest validation MAE) and two rules, both of which had to hold for publication.
+
+| Shape within the hour | Validation MAE<br>15 Dec 2025 – 14 Jun 2026 | Test MAE<br>15 Jun – 14 Dec 2026 | Test shape error¹ | Test battery profit, EUR per MW and year² | Share of perfect foresight |
+|---|---|---|---|---|---|
+| None: hourly forecast held flat | 15.26 | 21.96 | 5.79 | 45,065 | 72.5 % |
+| Interpolated between hours (nothing estimated) | 14.81 | 21.61 | 4.71 | 47,109 | 75.8 % |
+| Mean shape of the last 14 days | 14.74 | 21.61 | 5.00 | 45,853 | 73.7 % |
+| Ridge regression | 14.60 | 21.50 | 4.59 | 47,306 | 76.1 % |
+| LightGBM | 14.62 | 21.50 | 4.45 | 47,236 | 76.0 % |
+| **Ridge + LightGBM (chosen, live)** | **14.59** | **21.48** | **4.45** | **47,559** | **76.5 %** |
+| *Mean of the last 7 days, per quarter* | 27.31 | 40.26 | – | 45,047 | 72.4 % |
+
+¹ MAE of the shape alone, as if the hourly forecast were perfect. ² Same battery as above, planned per quarter and paid 15-minute
+prices; half a year scaled to a full one. Perfect foresight: 62,178 EUR.
+
+![15-minute forecast](reports/quarters.png)
+
+* **Rule 1 passes: lower error per quarter** (21.96 → 21.48, −2.2 %, DM p < 0.001; validation −4.4 %). The shape error
+  falls by 23 %, but the total is dominated by the error in the hourly level, which this does not touch.
+* **Rule 2 passes: more money** (+2,494 EUR, about 27 kSEK, per MW and year, +5.5 %, p < 0.001; validation +8.9 %). It was
+  positive in every month.
+* **Most of the gain needs no machine learning.** Interpolating the hourly forecast gives 82 % of the extra
+  profit on the test half. The learnt shape adds 450 EUR per year on top (p = 0.013).
+* **Without the shape, the hourly forecast had lost its edge.** Paid at 15-minute prices, a plan on the flat hourly forecast earned the same as
+  one on the plain 7-day mean per quarter in the second half of 2026 (p = 0.99). With the shape it earns 5.6 % more (p = 0.013).
+* **Limits.** One year of data, so each season is seen once, and validation (winter–spring) and test (summer–autumn)
+  are different seasons. The hourly forecast underneath was itself chosen on this year. No 15-minute uncertainty bands. The two
+  clock-change days are left out of training and scoring.
 
 ## Forecasts 2–7 days ahead
 
@@ -716,6 +760,7 @@ waits until 07:00 UTC ([`plan_run.py`](scripts/plan_run.py)); once a live foreca
   182-day window has refilled (about June 2027), so the day-ahead bands are slightly
   conservative until then.
 * `live/spikes.parquet`: tomorrow's probability of a price spike per hour (see *A separate model for price spikes*).
+* `live/quarters.parquet`: tomorrow's price per 15 minutes; every hour averages to the published hourly forecast.
 * `live/scores.csv`: one row per settled live forecast (delivery day x horizon).
 
 ```bash
@@ -850,6 +895,7 @@ python scripts/run_probabilistic.py     # quantile forecasts (after run_backtest
 python scripts/run_res_experiment.py    # wind/solar + residual load experiment (~25 min download first)
 python scripts/run_spike_experiment.py  # price-spike model (~15 min first time)
 python scripts/run_battery_value.py     # what the forecast is worth to a battery (after the spike experiment)
+python scripts/run_quarter_experiment.py  # 15-minute forecast (~2 min, after the spike experiment)
 python -m pytest tests
 ```
 
@@ -878,6 +924,7 @@ src/elprisprognos/weather_runs.py 00 UTC runs of D-1 and D-2 per model, multi-mo
 src/elprisprognos/hydro.py     hydro balance: reservoir deviation from normal (point-in-time)
 src/elprisprognos/spikes.py    price-spike probability: threshold, features, classifiers, scores
 src/elprisprognos/battery.py   battery plan on a forecast, settled at actual prices
+src/elprisprognos/quarters.py  15-minute forecast: shape within the hour on top of the hourly forecast
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
@@ -891,6 +938,7 @@ scripts/run_transmission_experiment.py  transmission outages: with vs without, D
 scripts/run_flowbased_experiment.py  flow-based net positions: with vs without vs short-window control
 scripts/run_spike_experiment.py  price-spike model vs the production forecast
 scripts/run_battery_value.py   battery profit per forecast, sensitivities, figure
+scripts/run_quarter_experiment.py  15-minute forecast vs the flat hourly one, error and battery profit
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)

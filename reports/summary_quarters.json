@@ -1,0 +1,260 @@
+{
+  "validation": {
+    "days": 181,
+    "chosen": "ridge + LightGBM",
+    "models": {
+      "flat (hourly forecast)": {
+        "MAE": 15.2582,
+        "shape_MAE": 4.9181,
+        "p_vs_flat": null,
+        "profit_eur_year": 36951.4313,
+        "capture": 0.7631,
+        "p_profit_vs_flat": null
+      },
+      "interpolated": {
+        "MAE": 14.8073,
+        "shape_MAE": 3.835,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 39523.0394,
+        "capture": 0.8162,
+        "p_profit_vs_flat": 0.0
+      },
+      "mean shape, last 14 days": {
+        "MAE": 14.737,
+        "shape_MAE": 3.9559,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 38962.448,
+        "capture": 0.8046,
+        "p_profit_vs_flat": 0.0
+      },
+      "ridge": {
+        "MAE": 14.6025,
+        "shape_MAE": 3.6027,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 39801.1652,
+        "capture": 0.8219,
+        "p_profit_vs_flat": 0.0
+      },
+      "LightGBM": {
+        "MAE": 14.6222,
+        "shape_MAE": 3.494,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 40171.044,
+        "capture": 0.8295,
+        "p_profit_vs_flat": 0.0
+      },
+      "ridge + LightGBM": {
+        "MAE": 14.5891,
+        "shape_MAE": 3.4697,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 40238.8474,
+        "capture": 0.8309,
+        "p_profit_vs_flat": 0.0
+      },
+      "mean of last 7 days, per quarter": {
+        "MAE": 27.3143,
+        "shape_MAE": null,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 35294.0561,
+        "capture": 0.7288,
+        "p_profit_vs_flat": 0.0771
+      },
+      "perfect foresight": {
+        "MAE": null,
+        "shape_MAE": null,
+        "p_vs_flat": null,
+        "profit_eur_year": 48425.2542,
+        "capture": 1.0,
+        "p_profit_vs_flat": 0.0
+      }
+    },
+    "chosen_vs": {
+      "flat (hourly forecast)": {
+        "mae_p": 0.0,
+        "profit_eur_year": 3287.4161,
+        "profit_p": 0.0
+      },
+      "interpolated": {
+        "mae_p": 0.0,
+        "profit_eur_year": 715.808,
+        "profit_p": 0.0001
+      },
+      "mean shape, last 14 days": {
+        "mae_p": 0.0,
+        "profit_eur_year": 1276.3994,
+        "profit_p": 0.0
+      },
+      "mean of last 7 days, per quarter": {
+        "mae_p": 0.0,
+        "profit_eur_year": 4944.7913,
+        "profit_p": 0.0
+      }
+    },
+    "by_month": {
+      "2025-12": {
+        "flat (hourly forecast)": 11.948,
+        "ridge + LightGBM": 11.876,
+        "profit_gain_eur": 36.213
+      },
+      "2026-01": {
+        "flat (hourly forecast)": 15.477,
+        "ridge + LightGBM": 14.992,
+        "profit_gain_eur": 224.022
+      },
+      "2026-02": {
+        "flat (hourly forecast)": 14.496,
+        "ridge + LightGBM": 13.871,
+        "profit_gain_eur": 247.725
+      },
+      "2026-03": {
+        "flat (hourly forecast)": 13.801,
+        "ridge + LightGBM": 13.104,
+        "profit_gain_eur": 320.026
+      },
+      "2026-04": {
+        "flat (hourly forecast)": 16.195,
+        "ridge + LightGBM": 15.242,
+        "profit_gain_eur": 370.602
+      },
+      "2026-05": {
+        "flat (hourly forecast)": 15.357,
+        "ridge + LightGBM": 14.518,
+        "profit_gain_eur": 268.208
+      },
+      "2026-06": {
+        "flat (hourly forecast)": 21.214,
+        "ridge + LightGBM": 20.369,
+        "profit_gain_eur": 163.403
+      }
+    }
+  },
+  "test": {
+    "days": 182,
+    "chosen": "ridge + LightGBM",
+    "models": {
+      "flat (hourly forecast)": {
+        "MAE": 21.9602,
+        "shape_MAE": 5.7898,
+        "p_vs_flat": null,
+        "profit_eur_year": 45064.9322,
+        "capture": 0.7248,
+        "p_profit_vs_flat": null
+      },
+      "interpolated": {
+        "MAE": 21.6141,
+        "shape_MAE": 4.7045,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 47109.3934,
+        "capture": 0.7576,
+        "p_profit_vs_flat": 0.0
+      },
+      "mean shape, last 14 days": {
+        "MAE": 21.6133,
+        "shape_MAE": 4.9968,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 45853.4081,
+        "capture": 0.7374,
+        "p_profit_vs_flat": 0.0484
+      },
+      "ridge": {
+        "MAE": 21.4953,
+        "shape_MAE": 4.5878,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 47305.7347,
+        "capture": 0.7608,
+        "p_profit_vs_flat": 0.0
+      },
+      "LightGBM": {
+        "MAE": 21.4969,
+        "shape_MAE": 4.4521,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 47236.2288,
+        "capture": 0.7597,
+        "p_profit_vs_flat": 0.0
+      },
+      "ridge + LightGBM": {
+        "MAE": 21.4771,
+        "shape_MAE": 4.4466,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 47559.3994,
+        "capture": 0.7649,
+        "p_profit_vs_flat": 0.0
+      },
+      "mean of last 7 days, per quarter": {
+        "MAE": 40.2629,
+        "shape_MAE": null,
+        "p_vs_flat": 0.0,
+        "profit_eur_year": 45047.2847,
+        "capture": 0.7245,
+        "p_profit_vs_flat": 0.9857
+      },
+      "perfect foresight": {
+        "MAE": null,
+        "shape_MAE": null,
+        "p_vs_flat": null,
+        "profit_eur_year": 62178.3918,
+        "capture": 1.0,
+        "p_profit_vs_flat": 0.0
+      }
+    },
+    "chosen_vs": {
+      "flat (hourly forecast)": {
+        "mae_p": 0.0,
+        "profit_eur_year": 2494.4672,
+        "profit_p": 0.0
+      },
+      "interpolated": {
+        "mae_p": 0.0,
+        "profit_eur_year": 450.006,
+        "profit_p": 0.0134
+      },
+      "mean shape, last 14 days": {
+        "mae_p": 0.0,
+        "profit_eur_year": 1705.9913,
+        "profit_p": 0.0
+      },
+      "mean of last 7 days, per quarter": {
+        "mae_p": 0.0,
+        "profit_eur_year": 2512.1147,
+        "profit_p": 0.0127
+      }
+    },
+    "by_month": {
+      "2026-06": {
+        "flat (hourly forecast)": 14.23,
+        "ridge + LightGBM": 13.646,
+        "profit_gain_eur": 171.87
+      },
+      "2026-07": {
+        "flat (hourly forecast)": 12.843,
+        "ridge + LightGBM": 12.359,
+        "profit_gain_eur": 123.871
+      },
+      "2026-08": {
+        "flat (hourly forecast)": 20.091,
+        "ridge + LightGBM": 19.554,
+        "profit_gain_eur": 261.356
+      },
+      "2026-09": {
+        "flat (hourly forecast)": 24.046,
+        "ridge + LightGBM": 23.454,
+        "profit_gain_eur": 233.202
+      },
+      "2026-10": {
+        "flat (hourly forecast)": 22.408,
+        "ridge + LightGBM": 22.003,
+        "profit_gain_eur": 198.541
+      },
+      "2026-11": {
+        "flat (hourly forecast)": 31.861,
+        "ridge + LightGBM": 31.459,
+        "profit_gain_eur": 200.011
+      },
+      "2026-12": {
+        "flat (hourly forecast)": 28.474,
+        "ridge + LightGBM": 28.122,
+        "profit_gain_eur": 54.966
+      }
+    }
+  }
+}

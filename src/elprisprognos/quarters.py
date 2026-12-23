@@ -164,6 +164,11 @@ class MeanOf(ShapeModel):
         return np.mean([m.predict(x, shapes) for m in self.members], axis=0)
 
 
+def live_model() -> ShapeModel:
+    """The model chosen in ``scripts/run_quarter_experiment.py``."""
+    return MeanOf([RidgeShape(), BoostedShape()], "ridge + LightGBM")
+
+
 def shape_inputs(hourly_forecast: pd.DataFrame, hourly_actual: pd.DataFrame,
                  ramps: dict[str, pd.DataFrame], days: pd.DatetimeIndex) -> dict[str, np.ndarray]:
     """Inputs per delivery day, as known at gate closure on D-1.

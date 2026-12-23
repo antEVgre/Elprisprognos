@@ -9,9 +9,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from elprisprognos.live import store_day  # noqa: E402
+from elprisprognos.live_eval import quarter_board  # noqa: E402
 from elprisprognos.quarters import (OFFSETS, RAMPS, BoostedShape, Flat, Interpolated,  # noqa: E402
-                                    MeanOf, RecentMean, RidgeShape, add_shape, clock_change,
-                                    forecast_shapes, quarter_matrix, shape_inputs, shape_of)
+                                    MeanOf, RecentMean, RidgeShape, add_shape,
+                                    clock_change, COLUMNS, forecast_shapes, quarter_matrix, shape_inputs, shape_of)
 
 MODELS = [Flat(), Interpolated(), RecentMean(14), RidgeShape(), BoostedShape(),
           MeanOf([RidgeShape(), BoostedShape()], "both")]
@@ -95,3 +97,32 @@ def test_quarter_matrix_on_clock_change_days():
     assert not q.isna().any().any()
     changed = q.index[clock_change(q.index)]
     assert list(changed) == [pd.Timestamp("2025-10-26"), pd.Timestamp("2026-03-29")]
+
+
+def _day_rows(day, price):
+    return pd.DataFrame({"delivery_day": day, "hour": np.repeat(range(24), 4),
+                         "quarter": np.tile(range(4), 24), "price": price})
+
+
+def test_late_run_never_replaces_a_live_forecast(tmp_path):
+    day, path = pd.Timestamp("2026-12-20"), tmp_path / "quarters.parquet"
+    morning, evening = pd.Timestamp("2026-12-19 08:00", tz="UTC"), pd.Timestamp("2026-12-19 18:00", tz="UTC")
+    store_day(_day_rows(day, 1.0), path, day, morning)
+    kept = store_day(_day_rows(day, 2.0), path, day, evening)
+    stored = pd.read_parquet(path)
+    assert (kept.price == 1.0).all() and (stored.price == 1.0).all() and len(stored) == 96
+    assert set(stored.source) == {"live"}
+    store_day(_day_rows(day + pd.Timedelta(days=1), 3.0), path, day + pd.Timedelta(days=1), evening)
+    assert len(pd.read_parquet(path)) == 192
+
+
+def test_quarter_board_scores_live_days_only(tmp_path):
+    days = [pd.Timestamp("2026-12-20"), pd.Timestamp("2026-12-21")]
+    path = tmp_path / "quarters.parquet"
+    store_day(_day_rows(days[0], 12.0), path, days[0], pd.Timestamp("2026-12-19 08:00", tz="UTC"))
+    store_day(_day_rows(days[1], 99.0), path, days[1], pd.Timestamp("2026-12-20 18:00", tz="UTC"))
+    actual = pd.DataFrame(10.0, index=days, columns=COLUMNS)
+    hourly = pd.DataFrame({"delivery_day": np.repeat(days, 24), "hour": np.tile(range(24), 2),
+                           "horizon": 1, "point": 15.0})
+    b = quarter_board(tmp_path, actual, hourly)
+    assert (b["days"], b["mae"], b["mae_flat"]) == (1, 2.0, 5.0)

@@ -34,6 +34,9 @@ import json
 import sys
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
@@ -44,14 +47,16 @@ sys.path.insert(0, str(ROOT / "src"))
 from elprisprognos.battery import Battery, optimise, settle  # noqa: E402
 from elprisprognos.data import load_matrix  # noqa: E402
 from elprisprognos.pipeline import build_horizon_models  # noqa: E402
-from elprisprognos.quarters import (START, BoostedShape, Flat, Interpolated, MeanOf,  # noqa: E402
+from elprisprognos.quarters import (START, BoostedShape, Flat, Interpolated,  # noqa: E402
                                     RecentMean, RidgeShape, add_shape, clock_change,
                                     forecast_shapes, quarter_matrix, shape_inputs, shape_of)
 from elprisprognos.spikes import dm_daily  # noqa: E402
 
 PERIODS = {"validation": ("2025-12-15", "2026-06-14"), "test": ("2026-06-15", "2026-12-14")}
 SIMPLE = [Interpolated(), RecentMean(14)]
-LEARNT = [RidgeShape(), BoostedShape(), MeanOf([RidgeShape(), BoostedShape()], "ridge + LightGBM")]
+RIDGE, BOOSTED = RidgeShape(), BoostedShape()
+BOTH = "ridge + LightGBM"       # their mean; the live model is ``quarters.live_model``
+CANDIDATES = [*(m.name for m in SIMPLE), RIDGE.name, BOOSTED.name, BOTH]
 FLAT, WEEK, PERFECT = Flat.name, "mean of last 7 days, per quarter", "perfect foresight"
 
 
@@ -73,6 +78,36 @@ def battery_profit(fc: dict[str, pd.DataFrame], actual: pd.DataFrame, b: Battery
     return pd.DataFrame(np.reshape(p, (len(fc), -1)).T, index=actual.index, columns=list(fc))
 
 
+def plot(t: pd.DataFrame, actual: pd.DataFrame, fc: pd.DataFrame, hourly: pd.DataFrame,
+         day: pd.Timestamp, chosen: str, path: Path) -> None:
+    """Left: the day with the median profit gain (not a picked example). Right: battery capture."""
+    blue, orange, ink, grey = "#257de0", "#f47230", "#191919", "#b8b8b8"
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(11.5, 4.2), gridspec_kw={"width_ratios": [1.5, 1]})
+    edge = np.arange(97) / 4
+    for v, c, lw, label in [(actual.loc[day], ink, 1.4, "actual, 15 min"),
+                            (np.repeat(hourly.loc[day].to_numpy(), 4), orange, 1.6, "hourly forecast"),
+                            (fc.loc[day], blue, 1.8, "15-minute forecast")]:
+        ax.stairs(v, edge, baseline=None, color=c, lw=lw, label=label)
+    ax.set_xlim(0, 24)
+    ax.set_xticks(range(0, 25, 3))
+    ax.set_xlabel("Hour of the day")
+    ax.set_ylabel("EUR/MWh")
+    ax.set_title(f"SE3 on {day:%Y-%m-%d}, the day with the median gain", fontsize=10, loc="left")
+    ax.legend(frameon=False, fontsize=8)
+    b = 100 * t.capture.drop(PERFECT).sort_values()
+    bx.barh(b.index, b, height=0.62, color=[blue if k == chosen else orange if k == FLAT else grey for k in b.index])
+    for i, v in enumerate(b):
+        bx.text(v + 1, i, f"{v:.1f} %", va="center", fontsize=8)
+    bx.set_xlim(0, 100)
+    bx.set_xlabel("Share of perfect-foresight profit on 15-minute prices, %")
+    bx.set_title("Test half: battery, 1 MW / 2 MWh", fontsize=10, loc="left")
+    for a in (ax, bx):
+        a.spines[["top", "right"]].set_visible(False)
+        a.tick_params(labelsize=8)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+
+
 def main() -> None:
     data_dir, out = ROOT / "data", ROOT / "reports"
     m = load_matrix("SE3", data_dir)
@@ -85,17 +120,18 @@ def main() -> None:
     x = shape_inputs(hourly, m, ramps, days)
     shapes = shape_of(quarters.loc[days].to_numpy().reshape(-1, 24, 4))
 
-    summary, chosen, models = {}, None, [Flat(), *SIMPLE, *LEARNT]
+    summary, models = {}, [Flat(), *SIMPLE, RIDGE, BOOSTED]
     for period in ["validation"] if "--validation" in sys.argv else PERIODS:
         target = days[(days >= PERIODS[period][0]) & (days <= PERIODS[period][1])]
         actual = quarters.loc[target]
-        fc = {k: add_shape(hourly, s) for k, s in forecast_shapes(models, x, shapes, days, target).items()}
+        shape_fc = forecast_shapes(models, x, shapes, days, target)
+        shape_fc[BOTH] = (shape_fc[RIDGE.name] + shape_fc[BOOSTED.name]) / 2
+        fc = {k: add_shape(hourly, s) for k, s in shape_fc.items()}
         true_shape = pd.DataFrame(shapes[days.get_indexer(target)].reshape(len(target), 96), target, actual.columns)
         loss = pd.DataFrame({k: (f - actual).abs().mean(axis=1) for k, f in fc.items()})
         shape_err = {k: (f - add_shape(hourly, true_shape)).abs().to_numpy().mean() for k, f in fc.items()}
         if period == "validation":
-            chosen = loss[[k.name for k in SIMPLE + LEARNT]].mean().idxmin()
-            simple = loss[[k.name for k in SIMPLE]].mean().idxmin()
+            chosen = loss[CANDIDATES].mean().idxmin()
         week = pd.DataFrame([quarters.loc[:d - pd.Timedelta(days=1)].iloc[-7:].mean() for d in target], target)
         plans = fc | {WEEK: week, PERFECT: actual}
         profit = battery_profit(plans, actual, Battery())
@@ -106,22 +142,26 @@ def main() -> None:
                           "capture": profit.sum() / profit[PERFECT].sum(),
                           "p_profit_vs_flat": {k: dm_daily(-profit[k], -profit[FLAT])[1]
                                                for k in profit if k != FLAT}}).loc[list(plans)]
-        extra = {"mae_p": dm_daily(loss[chosen], loss[simple])[1],
-                 "profit_eur_year": float((profit[chosen] - profit[simple]).mean() * 365),
-                 "profit_p": dm_daily(-profit[chosen], -profit[simple])[1]}
+        versus = pd.DataFrame({k: {"mae_p": dm_daily(loss[chosen], loss[k])[1],
+                                   "profit_eur_year": (profit[chosen] - profit[k]).mean() * 365,
+                                   "profit_p": dm_daily(-profit[chosen], -profit[k])[1]}
+                               for k in [FLAT, *(m.name for m in SIMPLE), WEEK]}).T
         months = pd.DataFrame({k: loss[k].groupby(loss.index.to_period("M")).mean() for k in (FLAT, chosen)})
         months["profit_gain_eur"] = (profit[chosen] - profit[FLAT]).groupby(profit.index.to_period("M")).sum()
         print(f"\n== {period}: {len(target)} days ==\n{t.round(3).to_string()}")
-        print(f"chosen on validation: {chosen}; against {simple}: { {k: round(v, 4) for k, v in extra.items()} }")
+        print(f"chosen on validation: {chosen}; compared with\n{versus.round(4).to_string()}")
         print(months.round(2).to_string(), flush=True)
         months.index = months.index.astype(str)
-        summary[period] = {"days": len(target), "chosen": chosen, "best_simple": simple,
+        summary[period] = {"days": len(target), "chosen": chosen,
                            "models": json.loads(t.round(4).to_json(orient="index")),
-                           "chosen_vs_simple": extra, "by_month": months.round(3).to_dict("index")}
+                           "chosen_vs": versus.round(4).to_dict("index"), "by_month": months.round(3).to_dict("index")}
         pd.concat(fc | {"actual": actual}, axis=1).stack([1, 2], future_stack=True) \
             .to_parquet(out / f"forecasts_quarters_{period}.parquet")
     if "test" in summary:
         (out / "summary_quarters.json").write_text(json.dumps(summary, indent=2))
+        gain = profit[chosen] - profit[FLAT]
+        plot(t, actual, fc[chosen], hourly, gain.sort_values().index[len(gain) // 2], chosen,
+             out / "quarters.png")
 
 
 if __name__ == "__main__":

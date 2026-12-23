@@ -143,6 +143,7 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
     out.to_parquet(path, index=False)
     if 1 in horizons:
         _try("spike risk", spike_risk, issue_day, data_dir, live_dir, now)
+        _try("15-minute forecast", quarter_forecast, issue_day, data_dir, live_dir, now)
         _try("shadow forecasts", shadow_forecast, issue_day, data_dir, live_dir, now)
     return new
 
@@ -186,19 +187,51 @@ def spike_risk(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
     members = update_members(issue_day, data_dir, live_dir, m, [lear, gbm])
     r = spike_forecast(m, gbm.hourly_exog, gbm.daily_exog, gbm.price_exog, members, day, day, n_jobs=1)
     new = r[["threshold", "p_implied", "p_spike"]].reset_index(names=["delivery_day", "hour"])
+    return store_day(new, live_dir / "spikes.parquet", day, now)
+
+
+def quarter_forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
+                     now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Tomorrow's price per 15 minutes: the published hourly forecast plus the shape within
+    the hour (``quarters.py``), stored in ``live/quarters.parquet`` with the same issue-time
+    rules as the live store. The mean of every hour equals the published forecast."""
+    from .quarters import (START, add_shape, clock_change, forecast_shapes, live_model,
+                           quarter_matrix, shape_inputs, shape_of)
+    day = issue_day + pd.Timedelta(days=1)
+    m, models = build_horizon_models(1, "SE3", data_dir)
+    lear, gbm = (next(x for x in models if x.name == n) for n in ("lear_h1", "gbm_h1"))
+    m = m.loc[:issue_day]
+    members = update_members(issue_day, data_dir, live_dir, m, [lear, gbm])
+    hourly = (members["lear"] + members["gbm"]) / 2
+    published = _load(live_dir / "forecasts.parquet")
+    published = published[(published.delivery_day == day) & (published.horizon == 1)]
+    hourly.loc[day] = published.set_index("hour").point
+
+    quarters = quarter_matrix(pd.read_parquet(data_dir / "prices_SE3_raw.parquet").iloc[:, 0])
+    past = quarters.index[(quarters.index >= START) & (quarters.index <= issue_day)]
+    past = past[~clock_change(past)].intersection(hourly.dropna().index)
+    days = past.append(pd.DatetimeIndex([day]))
+    x = shape_inputs(hourly, m, gbm.hourly_exog, days)
+    shapes = shape_of(quarters.loc[past].to_numpy().reshape(-1, 24, 4))
+    shape = forecast_shapes([live_model()], x, shapes, days, days[-1:], n_jobs=1).popitem()[1]
+    new = add_shape(hourly, shape).loc[day].rename("price").reset_index()
+    new.insert(0, "delivery_day", day)
+    return store_day(new, live_dir / "quarters.parquet", day, now)
+
+
+def store_day(new: pd.DataFrame, path: Path, day: pd.Timestamp,
+              now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Stamp ``new`` (all rows for delivery day ``day``) with its issue time and save it in the
+    store at ``path``. A late run never replaces a live one; returns the rows that stand."""
     done = pd.Timestamp.now(tz="UTC") if now is None else now
-    new["issued_at"] = done
-    new["source"] = "live" if done < gate_closure(day) else "backfill"
-    path = live_dir / "spikes.parquet"
-    if path.exists():
-        store = pd.read_parquet(path)
-        old = store[store.delivery_day == day]
-        if (old.source == "live").any() and new.source.iloc[0] != "live":
-            return old                              # a late run never replaces a live one
-        new_store = pd.concat([store[store.delivery_day != day], new], ignore_index=True)
-    else:
-        new_store = new
-    new_store.sort_values(["delivery_day", "hour"]).to_parquet(path, index=False)
+    new = new.assign(issued_at=done, source="live" if done < gate_closure(day) else "backfill")
+    store = pd.read_parquet(path) if path.exists() else new.iloc[:0]
+    old = store[store.delivery_day == day]
+    if (old.source == "live").any() and new.source.iloc[0] != "live":
+        return old
+    keys = [c for c in ("delivery_day", "hour", "quarter") if c in new]
+    pd.concat([store[store.delivery_day != day], new], ignore_index=True) \
+        .sort_values(keys).to_parquet(path, index=False)
     return new
 
 
