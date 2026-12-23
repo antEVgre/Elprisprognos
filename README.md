@@ -627,9 +627,9 @@ Every morning before gate closure a GitHub Actions job
 ([`daily_forecast.yml`](.github/workflows/daily_forecast.yml)) refreshes the last three
 weeks of every source, re-estimates the models, forecasts the next 7 days with 5–95 %
 quantiles and commits the result to [`live/`](live/). A second run at 13:20 CET adds the
-published auction prices to the dashboard. GitHub starts scheduled jobs 5–9 hours late, so the workflow has
-many slots from the evening before; [`plan_run.py`](scripts/plan_run.py) lets the first one that starts
-between 07:00 UTC and gate closure make the forecast and stops the others.
+published auction prices to the dashboard. GitHub starts scheduled jobs hours late
+and drops most of them, so the workflow has many slots from the evening before. A run that starts early
+waits until 07:00 UTC ([`plan_run.py`](scripts/plan_run.py)); once a live forecast exists the others stop.
 
 * `live/forecasts.parquet`: every forecast with its horizon and issue time. Seeded with
   the backtest of every horizon so that the quantiles have 182 days to calibrate on. Only

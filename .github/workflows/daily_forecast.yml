@@ -1,11 +1,11 @@
 # Daily SE3 forecast for the next 7 days, issued before day-ahead gate closure (12:00 CET/CEST).
 #
-# GitHub starts scheduled jobs hours late (5-9 hours in December 2026) or skips them, so
-# one slot timed for the morning always missed the auction. There are therefore many slots
-# from the evening before; scripts/plan_run.py checks the clock and the store, the first
-# slot that starts between 07:00 UTC and gate closure makes the forecast and the others
-# stop at once. Every forecast stores its issue time, only those finished before gate
-# closure count as "live", and a late run never overwrites a live forecast.
+# GitHub starts scheduled jobs hours late and drops most of them, so there are many slots
+# from the evening before. scripts/plan_run.py checks the clock and the store: a run that
+# starts from 02:30 UTC waits until 07:00 UTC, when the weather runs are in, and makes the
+# forecast; once a live forecast exists the others stop at once. Every forecast stores its
+# issue time, only those finished before gate closure count as "live", and a late run
+# never overwrites a live forecast.
 #
 # Also runs two shadow day-ahead models on fresher weather (live/shadow.parquet; see the
 # README, "Shadow test"); they never change the published forecast.
@@ -21,7 +21,7 @@ name: Daily forecast
 
 on:
   schedule:
-    - cron: "17,47 0-9 * * *"   # morning slots: the first one in time forecasts, the rest skip
+    - cron: "17,47 0-9 * * *"   # morning slots, see above
     - cron: "17,47 21-23 * * *"
     - cron: "20 12 * * *"   # 13:20 CET / 14:20 CEST: add the published auction prices
   workflow_dispatch:
@@ -38,7 +38,7 @@ concurrency:
 jobs:
   forecast:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 355
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
     steps:
@@ -63,6 +63,10 @@ jobs:
           elif [ "$SCHEDULE" = "20 12 * * *" ]; then mode="mode=actuals"
           else mode=$(python scripts/plan_run.py); fi
           echo "$mode" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Wait for the morning's weather runs
+        if: steps.plan.outputs.mode == 'forecast' && steps.plan.outputs.wait > 0
+        run: sleep ${{ steps.plan.outputs.wait }}
 
       - name: Restore data cache
         if: steps.plan.outputs.mode != 'skip'
