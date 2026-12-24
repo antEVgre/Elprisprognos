@@ -771,6 +771,11 @@ python scripts/forecast_live.py --actuals-only     # after the auction: add publ
 
 The job needs the repository secret `ENTSOE_API_KEY`.
 
+**When a source is down** the job still forecasts. ENTSO-E gets at most about 45 minutes, after which cached values are
+used. An input with no value for the delivery day is left out and the models are estimated without it; this is logged in
+`live/missing_inputs.csv`. In the backtest, a day-ahead model without any ENTSO-E inputs had an MAE of 18.8 against 17.4
+EUR/MWh with all of them. SE3's own prices are the one input that has no fallback.
+
 ### Shadow test: fresher weather on live data
 
 From the first morning run after this change, two shadow versions of the day-ahead model run every morning next to the live
@@ -957,6 +962,8 @@ tests/                         leakage and DST tests
   linear power-curve mapping; they are roughly twice as far off as the TSOs' for German wind.
   The German load forecast is stored as currently published (possible later revisions, as for SE3).
   Day-ahead only; the 2–7 day models do not have these inputs yet.
+* ENTSO-E has no generation data for Denmark after 2026-11-04. The Danish wind and solar mappings are fitted on
+  output up to then until the source resumes or is replaced (Energinet publishes the same kind of data).
 * UMM revision histories are fetched per outage over a one-year window around its latest
   start date; for 0.5 % of outages some early revisions fall outside it (then the earliest
   revision found is used from its publication time on, which is conservative).
