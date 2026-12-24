@@ -24,6 +24,7 @@ from .probabilistic import QUANTILES, _scale
 
 WINDOW = 182
 METHODS = ("hourly", "shifted", "own", "pooled", "combined")
+LIVE_METHOD = "pooled"      # chosen in scripts/run_quarter_bands_experiment.py
 
 
 def day_bands(method: str, hourly_actual: np.ndarray, hourly_point: np.ndarray,

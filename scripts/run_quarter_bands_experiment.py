@@ -58,7 +58,8 @@ BASE = "hourly"
 
 def quarter_points(path: Path, m: pd.DataFrame, quarters: pd.DataFrame, hourly: pd.DataFrame,
                    data_dir: Path) -> pd.DataFrame:
-    """Walk-forward 15-minute point forecasts of the live model, FIRST .. end of test (cached)."""
+    """Walk-forward 15-minute point forecasts of the live model, FIRST .. end of test (cached).
+    Also written to ``seed/``: the live bands start from these forecasts' errors."""
     if path.exists():
         return pd.read_parquet(path)
     ramps = build_horizon_models(1, "SE3", data_dir)[1][-1].hourly_exog
@@ -69,6 +70,8 @@ def quarter_points(path: Path, m: pd.DataFrame, quarters: pd.DataFrame, hourly: 
                             days[days >= FIRST]).popitem()[1]
     fc = add_shape(hourly, shape)
     fc.to_parquet(path)
+    fc.rename_axis("delivery_day").stack([0, 1], future_stack=True).rename("price").round(3) \
+        .reset_index().to_parquet(ROOT / "seed" / "quarter_points.parquet", index=False)
     return fc
 
 

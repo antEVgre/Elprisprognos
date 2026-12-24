@@ -438,6 +438,17 @@ Sedan 1 oktober 2025 sätter auktionen ett pris per kvart. Femton månader är f
 
 **Detaljen att lägga märke till:** modellen tränas på timprognosens steg mellan timmarna, inte på de faktiska prisernas. Annars skulle den lära sig att lita på steg som är perfekt kända, vilket de aldrig är när prognosen görs.
 
+### Osäkerhetsband per kvart (`quarter_bands.py`)
+
+Banden på dashboarden gällde timmar. En enskild kvart är svårare att träffa än timmedlet, eftersom även formen inom timmen kan bli fel. Fem sätt att bygga banden jämfördes med **pinball loss**, ett mått som belönar band som är både smala och träffsäkra.
+
+* **Valet:** kvartsprognosens egna fel de senaste 182 dagarna, där timmens fyra kvartar delar på felen. Det ger fyra gånger fler observationer per band, även om kvartar i samma timme är starkt beroende av varandra.
+* **Pinball loss sjönk 2,6 %** på testhalvåret jämfört med att använda timbandet för alla fyra kvartar (p < 0,001).
+* **Metodvalet spelade liten roll.** Att bara flytta timbandet med kvartsformen blev lika bra (p = 0,95). Vinsten kommer från formen.
+* **Banden är något för smala.** 46 % av utfallen hamnade i 50-procentsbandet och 89 % i 90-procentsbandet. Täckningen varierar mellan månader, från 82 % i september till 98 % i november för det breda bandet, eftersom ett fönster på 182 dagar reagerar långsamt när marknaden blir stökigare eller lugnare.
+
+**Att tänka på:** banden gäller en kvart i taget. De säger inget om hur kvartarna samvarierar, så de går inte att summera till ett osäkerhetsintervall för batteriets dagsvinst. Det kräver prisscenarier.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.

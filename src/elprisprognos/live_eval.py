@@ -232,7 +232,8 @@ def spike_board(live_dir: Path, m: pd.DataFrame) -> dict | None:
 
 def quarter_board(live_dir: Path, quarters: pd.DataFrame, fc: pd.DataFrame) -> dict | None:
     """Live score of the 15-minute forecast: MAE per quarter against the published hourly
-    forecast ``fc`` held flat over the hour. Settled days issued before gate closure only."""
+    forecast ``fc`` held flat over the hour, and for days with bands their coverage and pinball
+    loss against the hourly band used for all four quarters. Settled days issued before gate closure only."""
     from .spikes import dm_daily
     path = Path(live_dir) / "quarters.parquet"
     if not path.exists():
@@ -248,5 +249,17 @@ def quarter_board(live_dir: Path, quarters: pd.DataFrame, fc: pd.DataFrame) -> d
     a = pd.Series(np.abs(s.price.to_numpy() - actual), index=s.delivery_day)
     b = pd.Series(np.abs(hour - actual), index=s.delivery_day)
     days = s.delivery_day.nunique()
-    return {"days": days, "mae": a.mean(), "mae_flat": b.mean(),
-            "dm_p": dm_daily(a, b)[1] if days >= MIN_DAYS_DM else np.nan}
+    board = {"days": days, "mae": a.mean(), "mae_flat": b.mean(),
+             "dm_p": dm_daily(a, b)[1] if days >= MIN_DAYS_DM else np.nan, "band_days": 0}
+    if not set(QCOLS) <= set(s) or not set(QCOLS) <= set(fc):
+        return board
+    s = s.assign(actual=actual).dropna(subset=QCOLS)
+    if not s.empty:
+        flat_band = fc[fc.horizon == 1].set_index(["delivery_day", "hour"])[QCOLS] \
+            .reindex(pd.MultiIndex.from_frame(s[["delivery_day", "hour"]])).reset_index(drop=True)
+        flat_band.insert(0, "actual", s.actual.to_numpy())
+        board |= {"band_days": s.delivery_day.nunique(),
+                  "cover50": s.actual.between(s["q0.25"], s["q0.75"]).mean(),
+                  "cover90": s.actual.between(s["q0.05"], s["q0.95"]).mean(),
+                  "pinball": _pinball(s).mean(), "pinball_hourly": pinball(flat_band).mean()}
+    return board
