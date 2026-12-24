@@ -79,7 +79,7 @@ def _client():
     key = os.environ.get("ENTSOE_API_KEY")
     if not key:
         raise RuntimeError("Set the ENTSOE_API_KEY environment variable (see README).")
-    return EntsoePandasClient(api_key=key)
+    return EntsoePandasClient(api_key=key, retry_count=1, timeout=120)  # retries: _fetch_one
 
 
 def _tech_sum(df: pd.DataFrame) -> pd.DataFrame:
@@ -146,13 +146,18 @@ def download_entsoe_res(start: str, end: str, data_dir: Path | str = "data",
         df.to_parquet(_path(data_dir, k, a))
 
 
-def update_entsoe_res(start: str, end: str, data_dir: Path | str = "data") -> None:
-    """Incremental refresh for the live run (newer values overwrite cached ones)."""
+def update_entsoe_res(start: str, end: str, data_dir: Path | str = "data",
+                      deadline: float | None = None) -> None:
+    """Incremental refresh for the live run (newer values overwrite cached ones).
+    Nothing new is started after ``deadline`` (``time.monotonic()``)."""
     data_dir = Path(data_dir)
     s, e = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
     for k, a in _series_list():
         path = _path(data_dir, k, a)
         if not path.exists() or k == "tso_fc":  # TSO forecasts are not needed live
+            continue
+        if deadline is not None and time.monotonic() > deadline:
+            warnings.warn(f"no time left to refresh ENTSO-E {k} {a}, using cached data")
             continue
         new = _fetch_one(k, a, s, e)
         if not len(new):
@@ -263,7 +268,11 @@ def forecast_generation(weather: pd.DataFrame, actual: pd.Series, area: str, tec
     """Hourly MW forecast (UTC index) for the local delivery days ``days``.
 
     For each block of ``REFIT_DAYS`` delivery days the weights are fitted on
-    hours of local days <= first day of the block - 2 (point-in-time)."""
+    hours of local days <= first day of the block - 2 (point-in-time).
+
+    If the source has stopped reporting, so that the window holds too little output, the last
+    ``WINDOW_DAYS`` days that do have output are used: an older mapping rather than none
+    (Danish output is missing on ENTSO-E from 2026-11-04)."""
     from sklearn.linear_model import LinearRegression
 
     X = _design(weather, area, tech).dropna()
@@ -275,7 +284,10 @@ def forecast_generation(weather: pd.DataFrame, actual: pd.Series, area: str, tec
         block = days[i:i + REFIT_DAYS]
         last_known = block[0] - pd.Timedelta(days=2)
         first = last_known - pd.Timedelta(days=WINDOW_DAYS[tech] - 1)
-        tr = (local_day >= first) & (local_day <= last_known) & y.notna().to_numpy()
+        known = (local_day <= last_known) & y.notna().to_numpy()
+        tr = (local_day >= first) & known
+        if tr.sum() < MIN_DAYS * 24 and known.any():
+            tr = (local_day >= local_day[known].unique()[-WINDOW_DAYS[tech]:][0]) & known
         pr = local_day.isin(block)
         if tr.sum() < MIN_DAYS * 24 or not pr.any():
             continue
