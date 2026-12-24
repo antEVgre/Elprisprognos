@@ -28,7 +28,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from elprisprognos.data import load_matrix  # noqa: E402
 from elprisprognos.live import TZ, scorecard  # noqa: E402
 from elprisprognos.live_eval import (MIN_DAYS_DM, SHADOW_MIN_DAYS, shadow_board,  # noqa: E402
-                                     spike_board, update_scores)
+                                     quarter_board, spike_board, update_scores)
+from elprisprognos.quarters import quarter_matrix  # noqa: E402
 
 TEST_START = pd.Timestamp("2025-12-15")      # first day of the out-of-sample test year
 TEST_LABEL = "15 Dec 2025 – 14 Dec 2026"
@@ -174,6 +175,35 @@ def risk_svg(p, tips, title=""):
     return '<div class="chartwrap">' + "\n".join(out) + '<div class="tip" hidden></div></div>'
 
 
+def steps_svg(quarter, hour, tips, actual=None, title=""):
+    """96 quarter-hour prices as steps, over the hourly forecast (and the actual price if known)."""
+    vals = np.concatenate([quarter, hour] + ([actual] if actual is not None else []))
+    lo, hi = min(0.0, vals.min()), vals.max() * 1.08
+    sx, sy = _scale(0, 96, PAD_L, W - PAD_R), _scale(lo, hi, H - PAD_B, PAD_T)
+    xs = sx(np.arange(97))
+
+    def path(v, cls):
+        d = f"M{xs[0]:.1f},{sy(v[0]):.1f}" + "".join(
+            f"V{sy(y):.1f}H{xs[i + 1]:.1f}" for i, y in enumerate(v))
+        return f'<path d="{d}" class="{cls}"/>'
+
+    out = [f'<svg viewBox="0 0 {W} {H}" class="chart" role="img" aria-label="{esc(title)}">']
+    for t in _ticks(lo, hi):
+        y = sy(t)
+        out.append(f'<line x1="{PAD_L}" x2="{W - PAD_R}" y1="{y:.1f}" y2="{y:.1f}" class="grid"/>')
+        out.append(f'<text x="{PAD_L - 6}" y="{y + 4:.1f}" class="tick" text-anchor="end">{_fmt(t)}</text>')
+    out.append(f'<text x="{PAD_L - 6}" y="{PAD_T - 3}" class="tick" text-anchor="end">€/MWh</text>')
+    for h in range(0, 25, 3):
+        out.append(f'<text x="{xs[4 * h]:.1f}" y="{H - 10}" class="tick" text-anchor="middle">{h:02d}</text>')
+    out += [path(hour, "hourly")] + ([path(actual, "actual")] if actual is not None else []) + [path(quarter, "fc")]
+    out.append(f'<line class="xhair" x1="0" x2="0" y1="{PAD_T}" y2="{H - PAD_B}" visibility="hidden"/>')
+    for i, tip in enumerate(tips):
+        out.append(f'<rect x="{xs[i]:.1f}" y="{PAD_T}" width="{xs[1] - xs[0]:.1f}" height="{H - PAD_T - PAD_B}" '
+                   f'class="hit" data-x="{(xs[i] + xs[i + 1]) / 2:.1f}" data-tip="{esc(tip)}"/>')
+    out.append("</svg>")
+    return '<div class="chartwrap">' + "\n".join(out) + '<div class="tip" hidden></div></div>'
+
+
 # --------------------------------------------------------------------------- #
 # Numbers
 # --------------------------------------------------------------------------- #
@@ -299,6 +329,40 @@ def build(root: Path = ROOT) -> Path:
                       f"{sb['expected']:.1f}), Brier {sb['brier']:.4f} against {sb['brier_implied']:.4f}, DM p {dm}.")
     else:
         spike_live = "No settled live day yet."
+
+    # ---- tomorrow per 15 minutes (only if it was computed for this day)
+    quarter_html, path = "", root / "live" / "quarters.parquet"
+    qm = quarter_matrix(pd.read_parquet(root / "data" / "prices_SE3_raw.parquet").iloc[:, 0])
+    qf = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=["delivery_day"])
+    qf = qf[qf.delivery_day == last_day]
+    if len(qf) == 96:
+        v = qf.sort_values(["hour", "quarter"]).price.to_numpy(float)
+        act = qm.loc[last_day].to_numpy() if last_day in qm.index else None
+        clock = [f"{i // 4:02d}:{15 * (i % 4):02d}" for i in range(96)] + ["24:00"]
+        tips = [f"{clock[i]}–{clock[i + 1]}\nForecast: {v[i]:.1f} €/MWh\nHourly forecast: {pt[i // 4]:.1f}"
+                + (f"\nActual: {act[i]:.1f} €/MWh" if act is not None else "") for i in range(96)]
+        change = v[3::4] - v[::4]
+        k = int(np.argmax(np.abs(change)))
+        word = "rises" if change[k] > 0 else "falls"
+        rows = "".join(f"<tr><td>{h:02d}–{h + 1:02d}</td>" + "".join(f"<td>{x:.1f}</td>" for x in v[4 * h:4 * h + 4])
+                       + "</tr>" for h in range(24))
+        quarter_html = (
+            '<h3>Price per 15 minutes</h3><p>The auction sets a price for every quarter of an hour. The largest '
+            f'expected change within an hour is at {k:02d}–{k + 1:02d}, where the price {word} from '
+            f'<b>{v[4 * k]:.0f}</b> to <b>{v[4 * k + 3]:.0f} €/MWh</b>.</p>'
+            '<div class="legend"><span><i class="sw ln" style="background:var(--series-1)"></i>15-minute forecast</span>'
+            '<span><i class="sw ln" style="background:var(--series-2)"></i>Hourly forecast</span>'
+            + ('<span><i class="sw ln" style="background:var(--ink)"></i>Actual price</span>' if act is not None else "")
+            + '</div>' + steps_svg(v, np.repeat(pt, 4), tips, act, f"Forecast per 15 minutes, {last_day:%Y-%m-%d}")
+            + '<details><summary>Price per 15 minutes, as a table</summary><table><tr><th>Hour</th><th>:00</th>'
+              f'<th>:15</th><th>:30</th><th>:45</th></tr>{rows}</table></details>')
+    qb = quarter_board(root / "live", qm, fc)
+    if qb:
+        dm = f"{qb['dm_p']:.2f}" if pd.notna(qb["dm_p"]) else f"shown from {MIN_DAYS_DM} days"
+        quarter_live = (f"Live so far: {qb['days']} day{'s' if qb['days'] != 1 else ''}, MAE {qb['mae']:.1f} against {qb['mae_flat']:.1f} "
+                        f"for the hourly forecast, DM p {dm}.")
+    else:
+        quarter_live = "No settled live day yet."
 
     # ---- the coming week: every horizon from the latest issue day
     issue_day = last_day - pd.Timedelta(days=1)
@@ -461,6 +525,7 @@ svg {{ width:100%; height:auto; display:block; overflow:visible; }}
 .tick {{ fill:var(--text-secondary); font-size:11px; }}
 .b90 {{ fill:var(--series-1); opacity:.16; }} .b50 {{ fill:var(--series-1); opacity:.42; }}
 .fc {{ fill:none; stroke:var(--series-1); stroke-width:2; stroke-linejoin:round; }}
+.hourly {{ fill:none; stroke:var(--series-2); stroke-width:1.5; }}
 .actual {{ fill:none; stroke:var(--ink); stroke-width:1.5; stroke-linejoin:round; }}
 .mark {{ fill:var(--series-1); stroke:var(--surface-1); stroke-width:2; }}
 .mlabel {{ fill:var(--text-primary); font-size:12px; font-weight:600; paint-order:stroke;
@@ -504,6 +569,7 @@ days. The auction result is published around 13:00, and every forecast is then s
 {chart_tom}
 <p class="note">Hover over the chart for hourly values. Prices are hourly averages in euro per megawatt-hour
 (€/MWh); divide by 10 for euro cent per kWh.</p>
+{quarter_html}
 {risk_html}
 
 <h2>The coming week</h2>
@@ -583,6 +649,13 @@ load and their change since yesterday, and a small logistic regression. Test yea
 for the price forecast alone (lower is better), p = 0.02. Alarms above 50 % were right 74 % of the time and caught 56 % of the
 spike hours. Using it to adjust the price forecast did not help enough (17.16 vs 17.39 €/MWh, p = 0.24), so the price
 forecast is unchanged. {spike_live}</p></details>
+
+<details><summary>15-minute model</summary>
+<p class="note">Adds the shape within each hour to the hourly forecast; the hourly average is unchanged. The shape is the
+mean of a ridge regression and LightGBM, re-estimated daily on the 15-minute prices since 1 October 2025, from the
+steps between hours in the price, load, wind and solar forecasts and the shapes of recent days. Backtest (15 June –
+14 December 2026): MAE per quarter 21.5 against 22.0 €/MWh for the hourly forecast (p &lt; 0.001); a 1 MW / 2 MWh
+battery planning on it earned 5.5 % more (p &lt; 0.001). {quarter_live}</p></details>
 
 <details><summary>Method</summary>
 <p class="note">Mean of LEAR (a regularised linear model on many lagged prices) and LightGBM (gradient-boosted

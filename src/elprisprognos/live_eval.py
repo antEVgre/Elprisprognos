@@ -228,3 +228,25 @@ def spike_board(live_dir: Path, m: pd.DataFrame) -> dict | None:
     return {"days": days, "spike_hours": int(s.y.sum()), "expected": float(s.p_spike.sum()),
             "brier": a.mean(), "brier_implied": b.mean(),
             "dm_p": dm_daily(a, b)[1] if days >= MIN_DAYS_DM else np.nan}
+
+
+def quarter_board(live_dir: Path, quarters: pd.DataFrame, fc: pd.DataFrame) -> dict | None:
+    """Live score of the 15-minute forecast: MAE per quarter against the published hourly
+    forecast ``fc`` held flat over the hour. Settled days issued before gate closure only."""
+    from .spikes import dm_daily
+    path = Path(live_dir) / "quarters.parquet"
+    if not path.exists():
+        return None
+    s = pd.read_parquet(path)
+    s = s[(s.source == "live") & (s.issued_at < [gate_closure(d) for d in s.delivery_day])
+          & s.delivery_day.isin(quarters.index)]
+    if s.empty:
+        return None
+    flat = fc[fc.horizon == 1].set_index(["delivery_day", "hour"]).point
+    actual = np.array([quarters.at[d, (h, q)] for d, h, q in zip(s.delivery_day, s.hour, s.quarter)])
+    hour = flat.reindex(pd.MultiIndex.from_frame(s[["delivery_day", "hour"]])).to_numpy()
+    a = pd.Series(np.abs(s.price.to_numpy() - actual), index=s.delivery_day)
+    b = pd.Series(np.abs(hour - actual), index=s.delivery_day)
+    days = s.delivery_day.nunique()
+    return {"days": days, "mae": a.mean(), "mae_flat": b.mean(),
+            "dm_p": dm_daily(a, b)[1] if days >= MIN_DAYS_DM else np.nan}

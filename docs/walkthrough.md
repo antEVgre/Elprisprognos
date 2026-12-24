@@ -425,6 +425,19 @@ Hittills har allt mätts i MAE. Här får ett batteri (1 MW / 2 MWh, 85 % verkni
 
 **Läs inte kronorna som en intäktskalkyl.** Nätavgifter, skatt, balansansvar, investering och stödtjänster saknas. Det är skillnaden *mellan* prognoserna som är resultatet.
 
+### Priset per kvart (`quarters.py`)
+
+Sedan 1 oktober 2025 sätter auktionen ett pris per kvart. Femton månader är för lite för att träna om timmodellerna, så prognosen delas upp: **timprognos + form inom timmen**. Formen summerar till noll, så timmedlet är orört.
+
+**Varför finns det en form?** Förbrukning och solkraft ändras steglöst genom timmen, medan många kraftverk och en stor del av handeln mellan länder går i timblock. När priset stiger på morgonen är första kvarten billig och sista dyr. På kvällen är det tvärtom.
+
+* **Felet per kvart sjönk 2,2 %** (21,96 → 21,48, p < 0,001) på testhalvåret juni–december 2026. Det låter lite, men det mesta av felet är timnivån. Själva formfelet sjönk 23 %.
+* **Batteriet tjänade 5,5 % mer** (cirka 27 000 kr per MW och år, p < 0,001). Ett batteri lever på prisskillnader, och just de blir bättre.
+* **Det mesta kräver ingen maskininlärning.** Att dra en lutande linje genom varje timme, mot granntimmarna, ger 82 % av den extra vinsten. Ridge + LightGBM lägger till resten (p = 0,013).
+* **Utan formen var försprånget borta.** Betald per kvart gav den platta timprognosen lika mycket som ett enkelt sjudagarssnitt per kvart (p = 0,99).
+
+**Detaljen att lägga märke till:** modellen tränas på timprognosens steg mellan timmarna, inte på de faktiska prisernas. Annars skulle den lära sig att lita på steg som är perfekt kända, vilket de aldrig är när prognosen görs.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.

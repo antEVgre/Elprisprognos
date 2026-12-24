@@ -1,0 +1,50 @@
+
+== validation: 181 days ==
+                                     MAE  shape_MAE  p_vs_flat  profit_eur_year  capture  p_profit_vs_flat
+flat (hourly forecast)            15.258      4.918        NaN        36951.431    0.763               NaN
+interpolated                      14.807      3.835        0.0        39523.039    0.816             0.000
+mean shape, last 14 days          14.737      3.956        0.0        38962.448    0.805             0.000
+ridge                             14.602      3.603        0.0        39801.165    0.822             0.000
+LightGBM                          14.622      3.494        0.0        40171.044    0.830             0.000
+ridge + LightGBM                  14.589      3.470        0.0        40238.847    0.831             0.000
+mean of last 7 days, per quarter  27.314        NaN        0.0        35294.056    0.729             0.077
+perfect foresight                    NaN        NaN        NaN        48425.254    1.000             0.000
+chosen on validation: ridge + LightGBM; compared with
+                                  mae_p  profit_eur_year  profit_p
+flat (hourly forecast)              0.0        3287.4161    0.0000
+interpolated                        0.0         715.8080    0.0001
+mean shape, last 14 days            0.0        1276.3994    0.0000
+mean of last 7 days, per quarter    0.0        4944.7913    0.0000
+         flat (hourly forecast)  ridge + LightGBM  profit_gain_eur
+2025-12                   11.95             11.88            36.21
+2026-01                   15.48             14.99           224.02
+2026-02                   14.50             13.87           247.72
+2026-03                   13.80             13.10           320.03
+2026-04                   16.19             15.24           370.60
+2026-05                   15.36             14.52           268.21
+2026-06                   21.21             20.37           163.40
+
+== test: 182 days ==
+                                     MAE  shape_MAE  p_vs_flat  profit_eur_year  capture  p_profit_vs_flat
+flat (hourly forecast)            21.960      5.790        NaN        45064.932    0.725               NaN
+interpolated                      21.614      4.705        0.0        47109.393    0.758             0.000
+mean shape, last 14 days          21.613      4.997        0.0        45853.408    0.737             0.048
+ridge                             21.495      4.588        0.0        47305.735    0.761             0.000
+LightGBM                          21.497      4.452        0.0        47236.229    0.760             0.000
+ridge + LightGBM                  21.477      4.447        0.0        47559.399    0.765             0.000
+mean of last 7 days, per quarter  40.263        NaN        0.0        45047.285    0.724             0.986
+perfect foresight                    NaN        NaN        NaN        62178.392    1.000             0.000
+chosen on validation: ridge + LightGBM; compared with
+                                  mae_p  profit_eur_year  profit_p
+flat (hourly forecast)              0.0        2494.4672    0.0000
+interpolated                        0.0         450.0060    0.0134
+mean shape, last 14 days            0.0        1705.9913    0.0000
+mean of last 7 days, per quarter    0.0        2512.1147    0.0127
+         flat (hourly forecast)  ridge + LightGBM  profit_gain_eur
+2026-06                   14.23             13.65           171.87
+2026-07                   12.84             12.36           123.87
+2026-08                   20.09             19.55           261.36
+2026-09                   24.05             23.45           233.20
+2026-10                   22.41             22.00           198.54
+2026-11                   31.86             31.46           200.01
+2026-12                   28.47             28.12            54.97
