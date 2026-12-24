@@ -42,7 +42,7 @@ def _client():
     key = os.environ.get("ENTSOE_API_KEY")
     if not key:
         raise RuntimeError("Set the ENTSOE_API_KEY environment variable (see README).")
-    return EntsoePandasClient(api_key=key)
+    return EntsoePandasClient(api_key=key, retry_count=1, timeout=120)  # retries: _with_retry
 
 
 def _cached(path: Path, refresh: bool, fetch) -> pd.Series:
@@ -84,12 +84,14 @@ def _queries(client, s: pd.Timestamp, e: pd.Timestamp) -> dict:
     return q
 
 
-def update_entsoe(start: str, end: str, cache_dir: Path | str = "data") -> None:
+def update_entsoe(start: str, end: str, cache_dir: Path | str = "data",
+                  deadline: float | None = None) -> None:
     """Re-download [start, end) of every cached series and merge it into the cache.
 
     Used by the daily live run: a full download takes about an hour, the last
     few weeks take a minute. Newer values overwrite older ones (e.g. a revised
-    load forecast for the same hour)."""
+    load forecast for the same hour). Nothing new is started after ``deadline``
+    (``time.monotonic()``); what is left keeps its cached values."""
     from entsoe.exceptions import NoMatchingDataError
     cache = Path(cache_dir)
     c = _client()
@@ -97,6 +99,9 @@ def update_entsoe(start: str, end: str, cache_dir: Path | str = "data") -> None:
     for stem, fetch in _queries(lambda: c, s, e).items():
         path = cache / f"{stem}.parquet"
         if not path.exists():   # first run: load_entsoe downloads the full history
+            continue
+        if deadline is not None and time.monotonic() > deadline:
+            warnings.warn(f"no time left to refresh {stem}, using cached data")
             continue
         try:
             new = _with_retry(fetch)

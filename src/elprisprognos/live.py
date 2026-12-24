@@ -16,7 +16,9 @@ Run every morning before gate closure (12:00 CET):
 
 from __future__ import annotations
 
+import copy
 import os
+import time
 import warnings
 from pathlib import Path
 
@@ -29,6 +31,7 @@ from .probabilistic import QUANTILES, _day_quantiles
 
 MEMBERS = ("lear_full_umm_wx", "gbm_full_umm_wx")     # day-ahead members in the stage-3 backtest
 WINDOW = 182
+ENTSOE_MINUTES = 45       # on a bad day ENTSO-E answers so slowly that gate closure would pass
 QCOLS = [f"q{t:.2f}" for t in QUANTILES]
 TZ = "Europe/Stockholm"
 
@@ -63,13 +66,14 @@ def update_all(data_dir: Path, today: pd.Timestamp, days_back: int = 21) -> None
     if os.environ.get("ENTSOE_API_KEY"):
         from .entsoe_data import update_entsoe
         from .outages import update_nuclear_umm
-        _try("ENTSO-E", update_entsoe, start, end, data_dir)
+        stop = time.monotonic() + 60 * ENTSOE_MINUTES
+        _try("ENTSO-E", update_entsoe, start, end, data_dir, deadline=stop)
         from .renewables import update_entsoe_res, update_res_weather
-        _try("ENTSO-E wind/solar/DE load", update_entsoe_res, start, end, data_dir)
+        _try("ENTSO-E wind/solar/DE load", update_entsoe_res, start, end, data_dir, deadline=stop)
         _try("weather wind/solar", update_res_weather, start, end, data_dir)
         _try("nuclear UMM", update_nuclear_umm,
              (today - pd.Timedelta(days=31)).strftime("%Y-%m-%d"),
-             (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir)
+             (today + pd.Timedelta(days=62)).strftime("%Y-%m-%d"), data_dir, deadline=stop)
     _try("shadow weather runs", update_shadow_runs, data_dir, today)
 
 
@@ -85,6 +89,36 @@ def update_shadow_runs(data_dir: Path, today: pd.Timestamp) -> None:
         first = START if model == MODEL else BLEND_START
         download_runs(recent, today.strftime("%Y-%m-%d"), data_dir, model=model)
         download_runs(first, today.strftime("%Y-%m-%d"), data_dir, model=model, max_new=12)
+
+
+def without_missing(model, day: pd.Timestamp) -> tuple:
+    """(model, names of dropped inputs): ``model`` without the inputs that have no value for
+    delivery day ``day``. It is then estimated on the rest, which costs some accuracy, where
+    LEAR would otherwise stop and leave the day without a forecast."""
+    known = day - pd.Timedelta(days=model.horizon)      # newest day with published prices
+    gone = {k for k, f in model.hourly_exog.items() if f.reindex([day]).isna().any(axis=None)}
+    gone_price = {k for k, f in model.price_exog.items() if f.reindex([known]).isna().any(axis=None)}
+    daily = model.daily_exog
+    gone_daily = [] if daily is None else list(daily.columns[daily.reindex([day]).isna().iloc[0]])
+    dropped = sorted(gone) + sorted(f"price_{k}" for k in gone_price) + gone_daily
+    if not dropped:
+        return model, []
+    model = copy.copy(model)
+    model.hourly_exog = {k: f for k, f in model.hourly_exog.items() if k not in gone}
+    model.price_exog = {k: f for k, f in model.price_exog.items() if k not in gone_price}
+    if gone_daily:
+        model.daily_exog = daily.drop(columns=gone_daily)
+    return model, dropped
+
+
+def note_missing(live_dir: Path, day: pd.Timestamp, horizon: int, dropped: list[str]) -> None:
+    """Warn, and log in ``live/missing_inputs.csv`` which forecasts were made without which inputs."""
+    warnings.warn(f"{day:%Y-%m-%d} (h={horizon}) forecast without missing inputs: {', '.join(dropped)}")
+    path = live_dir / "missing_inputs.csv"
+    row = pd.DataFrame([{"logged_at": f"{pd.Timestamp.now(tz='UTC'):%Y-%m-%d %H:%M}",
+                         "delivery_day": f"{day:%Y-%m-%d}", "horizon": horizon, "dropped": " ".join(dropped)}])
+    live_dir.mkdir(parents=True, exist_ok=True)
+    row.to_csv(path, mode="a", header=not path.exists(), index=False)
 
 
 def _load(path: Path) -> pd.DataFrame:
@@ -114,6 +148,9 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
         history = m.loc[:issue_day]
         if history.index.max() != issue_day:
             raise RuntimeError(f"prices for {issue_day:%Y-%m-%d} not available yet")
+        members, dropped = zip(*(without_missing(mod, day) for mod in members))
+        if dropped[0]:
+            note_missing(live_dir, day, h, dropped[0])
         point = np.mean([mod.predict(history, day) for mod in members], axis=0)
 
         # calibration: this horizon's own forecasts for the WINDOW delivery days
@@ -165,7 +202,8 @@ def update_members(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, m: p
     todo = pd.date_range(first, tomorrow).difference(pd.DatetimeIndex(own.delivery_day.unique()))
     new = [pd.DataFrame({"delivery_day": day, "hour": np.arange(24),
                          **{mod.name.removesuffix("_h1"):
-                            mod.predict(m.loc[:day - pd.Timedelta(days=1)], day) for mod in members}})
+                            without_missing(mod, day)[0].predict(m.loc[:day - pd.Timedelta(days=1)], day)
+                            for mod in members}})
            for day in todo]
     own = pd.concat([own, *new], ignore_index=True).sort_values(["delivery_day", "hour"])
     own.to_parquet(path, index=False)

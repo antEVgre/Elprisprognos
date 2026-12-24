@@ -59,7 +59,7 @@ def _client():
     key = os.environ.get("ENTSOE_API_KEY")
     if not key:
         raise RuntimeError("Set the ENTSOE_API_KEY environment variable (see README).")
-    return EntsoeRawClient(api_key=key)
+    return EntsoeRawClient(api_key=key, retry_count=1, timeout=120)  # retries: _query
 
 
 def _query(client, doc_type, area, start, end, **kw) -> list[bytes]:
@@ -186,11 +186,13 @@ def download_nuclear_umm(start: str, end: str, cache_dir: Path | str = "data",
     return df
 
 
-def update_nuclear_umm(start: str, end: str, cache_dir: Path | str = "data") -> None:
+def update_nuclear_umm(start: str, end: str, cache_dir: Path | str = "data",
+                       deadline: float | None = None) -> None:
     """Add the current revision of every outage overlapping [start, end) to the cache.
 
     Run daily, this records each revision as it is published, so the
-    point-in-time history keeps growing without re-downloading everything."""
+    point-in-time history keeps growing without re-downloading everything. Stops
+    without changing the cache if ``deadline`` (``time.monotonic()``) passes."""
     path = Path(cache_dir) / "entsoe_nuclear_umm.parquet"
     if not path.exists():   # first run: download_nuclear_umm fetches the full history
         return
@@ -200,6 +202,8 @@ def update_nuclear_umm(start: str, end: str, cache_dir: Path | str = "data") -> 
     for area in AREAS:
         for doc_type in ("A77", "A80"):
             for status in (None, "A09"):
+                if deadline is not None and time.monotonic() > deadline:
+                    raise TimeoutError("no time left for the nuclear outages")
                 for doc in _query(client, doc_type, area, s, e, docstatus=status):
                     rows += [dict(r, area=AREAS[area]) for r in parse_document(doc)]
     old = pd.read_parquet(path)
