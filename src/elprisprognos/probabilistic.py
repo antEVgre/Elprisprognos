@@ -106,7 +106,7 @@ def quantile_forecasts(fc: pd.DataFrame, inputs: list[str], method: str, start: 
 # Evaluation
 # --------------------------------------------------------------------------- #
 def _qcols(q: pd.DataFrame) -> tuple[list[str], np.ndarray]:
-    cols = [c for c in q.columns if c.startswith("q")]
+    cols = [c for c in q.columns if c.startswith("q0.")]
     return cols, np.array([float(c[1:]) for c in cols])
 
 

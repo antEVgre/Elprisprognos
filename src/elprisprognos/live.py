@@ -252,9 +252,39 @@ def quarter_forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
     x = shape_inputs(hourly, m, gbm.hourly_exog, days)
     shapes = shape_of(quarters.loc[past].to_numpy().reshape(-1, 24, 4))
     shape = forecast_shapes([live_model()], x, shapes, days, days[-1:], n_jobs=1).popitem()[1]
-    new = add_shape(hourly, shape).loc[day].rename("price").reset_index()
+    point = add_shape(hourly, shape).loc[day]
+    new = point.rename("price").reset_index()
     new.insert(0, "delivery_day", day)
+    new[QCOLS] = quarter_quantiles(issue_day, live_dir, m, hourly, quarters, point)
     return store_day(new, live_dir / "quarters.parquet", day, now)
+
+
+def quarter_quantiles(issue_day: pd.Timestamp, live_dir: Path, m: pd.DataFrame, hourly: pd.DataFrame,
+                      quarters: pd.DataFrame, point: pd.Series) -> np.ndarray:
+    """Quantiles (96 x 19) around tomorrow's 15-minute forecast ``point`` (``quarter_bands.py``),
+    from the errors of the forecasts made for the ``WINDOW`` days up to the issue day: back-tested
+    ones in ``seed/quarter_points.parquet``, then those stored day by day. Days without a stored
+    forecast are skipped; with fewer than ``WINDOW - 30`` days the bands are left empty."""
+    from .quarter_bands import LIVE_METHOD, day_bands
+    from .quarters import clock_change
+    path = live_dir / "quarters.parquet"
+    keys = ["delivery_day", "hour", "quarter"]
+    parts = [pd.read_parquet(Path(__file__).resolve().parents[2] / "seed" / "quarter_points.parquet")]
+    if path.exists():
+        parts.append(pd.read_parquet(path)[[*keys, "price"]])
+    past = pd.concat(parts).drop_duplicates(keys, keep="last") \
+        .pivot(index="delivery_day", columns=["hour", "quarter"], values="price")
+    window = pd.date_range(end=issue_day, periods=WINDOW)
+    days = past.index.intersection(window).intersection(quarters.index)
+    days = days[~clock_change(days)]
+    if len(days) < WINDOW - 30:
+        warnings.warn(f"15-minute bands left out: only {len(days)} past forecasts stored")
+        return np.full((96, len(QCOLS)), np.nan)
+    return day_bands(LIVE_METHOD, m.reindex(window).to_numpy(), hourly.reindex(window).to_numpy(),
+                     quarters.loc[days].to_numpy().reshape(-1, 24, 4),
+                     past.loc[days].to_numpy().reshape(-1, 24, 4),
+                     hourly.loc[issue_day + pd.Timedelta(days=1)].to_numpy(dtype=float),
+                     point.to_numpy().reshape(24, 4))
 
 
 def store_day(new: pd.DataFrame, path: Path, day: pd.Timestamp,

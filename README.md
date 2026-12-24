@@ -700,8 +700,36 @@ prices; half a year scaled to a full one. Perfect foresight: 62,178 EUR.
 * **Without the shape, the hourly forecast had lost its edge.** Paid at 15-minute prices, a plan on the flat hourly forecast earned the same as
   one on the plain 7-day mean per quarter in the second half of 2026 (p = 0.99). With the shape it earns 5.6 % more (p = 0.013).
 * **Limits.** One year of data, so each season is seen once, and validation (winter–spring) and test (summer–autumn)
-  are different seasons. The hourly forecast underneath was itself chosen on this year. No 15-minute uncertainty bands. The two
+  are different seasons. The hourly forecast underneath was itself chosen on this year. The two
   clock-change days are left out of training and scoring.
+
+### Uncertainty bands per 15 minutes
+
+The published 50 % and 90 % ranges were hourly. A single quarter is harder to hit than the mean of its hour,
+because the shape within the hour can be wrong too
+([`quarter_bands.py`](src/elprisprognos/quarter_bands.py),
+[`scripts/run_quarter_bands_experiment.py`](scripts/run_quarter_bands_experiment.py)). Five ways to build the
+bands were compared on the same two halves. **Fixed before the test half:** the method (lowest validation pinball loss) and two
+rules: lower pinball loss than the hourly band (p < 0.05), and coverage of 45–55 % and 85–95 %.
+
+| Band per quarter, from past errors over 182 days | Validation pinball | Test pinball | Test cover 50 / 90 % | Test 90 % width |
+|---|---|---|---|---|
+| Hourly band used for all four quarters | 6.03 | 8.07 | 44 / 86 | 91 |
+| Hourly band moved by the forecast shape | 5.80 | 7.86 | 45 / 87 | 91 |
+| Own 15-minute errors, per quarter of the day | 5.67 | 7.87 | 46 / 88 | 95 |
+| **Own 15-minute errors, shared within the hour (chosen, live)** | **5.67** | **7.86** | **46 / 89** | **96** |
+| Hourly errors combined with shape errors | 5.80 | 7.87 | 48 / 89 | 96 |
+
+![15-minute bands](reports/quarter_bands.png)
+
+* **Both rules pass.** Pinball loss falls 2.6 % on the test half (p < 0.001; validation −6.0 %).
+* **The gain comes from the shape, not from the choice of method.** Moving the hourly band along with the 15-minute
+  forecast does as well on the test half (p = 0.95). The chosen method's lead on validation probably came from its shorter
+  error history there. What it adds is slightly better coverage: 89 % against 87 % for the 90 % band.
+* **The bands are still a little too narrow**, the 50 % band most (46 %). Coverage swings by month: the 90 % band held 82 % of the quarters in
+  September 2026 and 98 % in November, because a 182-day window follows a change in volatility slowly.
+* **Limits.** One year of data, on which the hourly forecast was also chosen. Each quarter is described on its own; the bands say nothing about how quarters
+  move together, so they cannot be added up to a range for a battery's daily profit.
 
 ## Forecasts 2–7 days ahead
 
@@ -760,7 +788,7 @@ waits until 07:00 UTC ([`plan_run.py`](scripts/plan_run.py)); once a live foreca
   182-day window has refilled (about June 2027), so the day-ahead bands are slightly
   conservative until then.
 * `live/spikes.parquet`: tomorrow's probability of a price spike per hour (see *A separate model for price spikes*).
-* `live/quarters.parquet`: tomorrow's price per 15 minutes; every hour averages to the published hourly forecast.
+* `live/quarters.parquet`: tomorrow's price per 15 minutes with 5–95 % quantiles; every hour averages to the published hourly forecast.
 * `live/scores.csv`: one row per settled live forecast (delivery day x horizon).
 
 ```bash
@@ -901,6 +929,7 @@ python scripts/run_res_experiment.py    # wind/solar + residual load experiment 
 python scripts/run_spike_experiment.py  # price-spike model (~15 min first time)
 python scripts/run_battery_value.py     # what the forecast is worth to a battery (after the spike experiment)
 python scripts/run_quarter_experiment.py  # 15-minute forecast (~2 min, after the spike experiment)
+python scripts/run_quarter_bands_experiment.py  # 15-minute bands (~2 min, after the spike experiment)
 python -m pytest tests
 ```
 
@@ -930,6 +959,7 @@ src/elprisprognos/hydro.py     hydro balance: reservoir deviation from normal (p
 src/elprisprognos/spikes.py    price-spike probability: threshold, features, classifiers, scores
 src/elprisprognos/battery.py   battery plan on a forecast, settled at actual prices
 src/elprisprognos/quarters.py  15-minute forecast: shape within the hour on top of the hourly forecast
+src/elprisprognos/quarter_bands.py  uncertainty bands for the 15-minute forecast
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
@@ -944,6 +974,7 @@ scripts/run_flowbased_experiment.py  flow-based net positions: with vs without v
 scripts/run_spike_experiment.py  price-spike model vs the production forecast
 scripts/run_battery_value.py   battery profit per forecast, sensitivities, figure
 scripts/run_quarter_experiment.py  15-minute forecast vs the flat hourly one, error and battery profit
+scripts/run_quarter_bands_experiment.py  15-minute bands: five methods, pinball loss and coverage
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)

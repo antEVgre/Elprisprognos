@@ -175,9 +175,10 @@ def risk_svg(p, tips, title=""):
     return '<div class="chartwrap">' + "\n".join(out) + '<div class="tip" hidden></div></div>'
 
 
-def steps_svg(quarter, hour, tips, actual=None, title=""):
-    """96 quarter-hour prices as steps, over the hourly forecast (and the actual price if known)."""
-    vals = np.concatenate([quarter, hour] + ([actual] if actual is not None else []))
+def steps_svg(quarter, hour, tips, actual=None, title="", bands=None):
+    """96 quarter-hour prices as steps, over the hourly forecast (and the actual price if known).
+    ``bands``: (q05, q25, q75, q95), 96 values each."""
+    vals = np.concatenate([quarter, hour] + ([actual] if actual is not None else []) + list(bands or ()))
     lo, hi = min(0.0, vals.min()), vals.max() * 1.08
     sx, sy = _scale(0, 96, PAD_L, W - PAD_R), _scale(lo, hi, H - PAD_B, PAD_T)
     xs = sx(np.arange(97))
@@ -187,6 +188,11 @@ def steps_svg(quarter, hour, tips, actual=None, title=""):
             f"V{sy(y):.1f}H{xs[i + 1]:.1f}" for i, y in enumerate(v))
         return f'<path d="{d}" class="{cls}"/>'
 
+    def band(a, b, cls):
+        up = "".join(f"V{sy(y):.1f}H{xs[i + 1]:.1f}" for i, y in enumerate(b))
+        down = "".join(f"V{sy(a[i]):.1f}H{xs[i]:.1f}" for i in range(95, -1, -1))
+        return f'<path d="M{xs[0]:.1f},{sy(b[0]):.1f}{up}{down}Z" class="{cls}"/>'
+
     out = [f'<svg viewBox="0 0 {W} {H}" class="chart" role="img" aria-label="{esc(title)}">']
     for t in _ticks(lo, hi):
         y = sy(t)
@@ -195,6 +201,8 @@ def steps_svg(quarter, hour, tips, actual=None, title=""):
     out.append(f'<text x="{PAD_L - 6}" y="{PAD_T - 3}" class="tick" text-anchor="end">€/MWh</text>')
     for h in range(0, 25, 3):
         out.append(f'<text x="{xs[4 * h]:.1f}" y="{H - 10}" class="tick" text-anchor="middle">{h:02d}</text>')
+    if bands:
+        out += [band(bands[0], bands[3], "b90"), band(bands[1], bands[2], "b50")]
     out += [path(hour, "hourly")] + ([path(actual, "actual")] if actual is not None else []) + [path(quarter, "fc")]
     out.append(f'<line class="xhair" x1="0" x2="0" y1="{PAD_T}" y2="{H - PAD_B}" visibility="hidden"/>')
     for i, tip in enumerate(tips):
@@ -336,10 +344,14 @@ def build(root: Path = ROOT) -> Path:
     qf = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=["delivery_day"])
     qf = qf[qf.delivery_day == last_day]
     if len(qf) == 96:
-        v = qf.sort_values(["hour", "quarter"]).price.to_numpy(float)
+        qf = qf.sort_values(["hour", "quarter"])
+        v = qf.price.to_numpy(float)
+        cols = ["q0.05", "q0.25", "q0.75", "q0.95"]
+        qbands = [qf[c].to_numpy(float) for c in cols] if set(cols) <= set(qf) and qf[cols].notna().all(axis=None) else None
         act = qm.loc[last_day].to_numpy() if last_day in qm.index else None
         clock = [f"{i // 4:02d}:{15 * (i % 4):02d}" for i in range(96)] + ["24:00"]
         tips = [f"{clock[i]}–{clock[i + 1]}\nForecast: {v[i]:.1f} €/MWh\nHourly forecast: {pt[i // 4]:.1f}"
+                + (f"\nLikely range: {qbands[1][i]:.0f}–{qbands[2][i]:.0f}\nWide range: {qbands[0][i]:.0f}–{qbands[3][i]:.0f}" if qbands else "")
                 + (f"\nActual: {act[i]:.1f} €/MWh" if act is not None else "") for i in range(96)]
         change = v[3::4] - v[::4]
         k = int(np.argmax(np.abs(change)))
@@ -352,15 +364,21 @@ def build(root: Path = ROOT) -> Path:
             f'<b>{v[4 * k]:.0f}</b> to <b>{v[4 * k + 3]:.0f} €/MWh</b>.</p>'
             '<div class="legend"><span><i class="sw ln" style="background:var(--series-1)"></i>15-minute forecast</span>'
             '<span><i class="sw ln" style="background:var(--series-2)"></i>Hourly forecast</span>'
+            + ('<span><i class="sw" style="background:var(--series-1);opacity:.42"></i>Likely range (1 quarter in 2)</span>'
+               '<span><i class="sw" style="background:var(--series-1);opacity:.16"></i>Wide range (9 in 10)</span>'
+               if qbands else "")
             + ('<span><i class="sw ln" style="background:var(--ink)"></i>Actual price</span>' if act is not None else "")
-            + '</div>' + steps_svg(v, np.repeat(pt, 4), tips, act, f"Forecast per 15 minutes, {last_day:%Y-%m-%d}")
+            + '</div>' + steps_svg(v, np.repeat(pt, 4), tips, act, f"Forecast per 15 minutes, {last_day:%Y-%m-%d}", qbands)
             + '<details><summary>Price per 15 minutes, as a table</summary><table><tr><th>Hour</th><th>:00</th>'
               f'<th>:15</th><th>:30</th><th>:45</th></tr>{rows}</table></details>')
     qb = quarter_board(root / "live", qm, fc)
     if qb:
         dm = f"{qb['dm_p']:.2f}" if pd.notna(qb["dm_p"]) else f"shown from {MIN_DAYS_DM} days"
+        band_live = (f" Ranges, {qb['band_days']} day{'s' if qb['band_days'] != 1 else ''}: {qb['cover50']:.0%} and {qb['cover90']:.0%} of "
+                     f"the quarters inside, pinball loss {qb['pinball']:.1f} against {qb['pinball_hourly']:.1f} for the "
+                     "hourly ranges." if qb["band_days"] else "")
         quarter_live = (f"Live so far: {qb['days']} day{'s' if qb['days'] != 1 else ''}, MAE {qb['mae']:.1f} against {qb['mae_flat']:.1f} "
-                        f"for the hourly forecast, DM p {dm}.")
+                        f"for the hourly forecast, DM p {dm}.{band_live}")
     else:
         quarter_live = "No settled live day yet."
 
@@ -655,7 +673,10 @@ forecast is unchanged. {spike_live}</p></details>
 mean of a ridge regression and LightGBM, re-estimated daily on the 15-minute prices since 1 October 2025, from the
 steps between hours in the price, load, wind and solar forecasts and the shapes of recent days. Backtest (15 June –
 14 December 2026): MAE per quarter 21.5 against 22.0 €/MWh for the hourly forecast (p &lt; 0.001); a 1 MW / 2 MWh
-battery planning on it earned 5.5 % more (p &lt; 0.001). {quarter_live}</p></details>
+battery planning on it earned 5.5 % more (p &lt; 0.001). The ranges come from the model's own 15-minute errors over the
+last 182 days, shared by the four quarters of each hour. Same backtest: 46 % and 89 % of the quarters fell inside the
+50 % and 90 % ranges, so the likely range is slightly too narrow; pinball loss 7.86 against 8.07 for the hourly ranges
+(p &lt; 0.001). {quarter_live}</p></details>
 
 <details><summary>Method</summary>
 <p class="note">Mean of LEAR (a regularised linear model on many lagged prices) and LightGBM (gradient-boosted
