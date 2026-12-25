@@ -55,7 +55,7 @@ honest evaluation and the direction of the work.
   [live scores](live/scores.csv) are the cleanest check, but they only began in December 2026 and are still too few to judge.
 * Price spikes are underestimated. In the most expensive 5 % of hours, the average error is 53 EUR/MWh.
 * In October–December 2026, the most expensive quarter, the battery did no better than with the simple rule.
-* GitHub sometimes starts the daily job after the auction has closed. Those forecasts are marked and left out of the live scores.
+* The daily job runs on GitHub, which starts scheduled jobs late and skips many. The job allows for that, but some December 2026 forecasts still came after the auction had closed. Such forecasts are marked and left out of the live scores.
 
 ## Run it
 

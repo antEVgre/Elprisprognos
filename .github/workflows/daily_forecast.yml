@@ -2,10 +2,13 @@
 #
 # GitHub starts scheduled jobs hours late and drops most of them, so there are many slots
 # from the evening before. scripts/plan_run.py checks the clock and the store: a run that
-# starts from 02:30 UTC waits until 07:00 UTC, when the weather runs are in, and makes the
-# forecast; once a live forecast exists the others stop at once. Every forecast stores its
-# issue time, only those finished before gate closure count as "live", and a late run
+# starts after midnight waits until 07:00 UTC, when the weather runs are in, and makes the
+# forecast. The next run queues behind it (see concurrency): it stops at once if a live
+# forecast exists, and is the second attempt if the first run failed. Every forecast stores
+# its issue time, only those finished before gate closure count as "live", and a late run
 # never overwrites a live forecast.
+#
+# A manual run also queues behind a waiting run; cancel the waiting one to go first.
 #
 # Also runs two shadow day-ahead models on fresher weather (live/shadow.parquet; see the
 # docs/live.md, "Shadow test"); they never change the published forecast.
@@ -36,11 +39,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  forecast:
+  plan:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
+      start: ${{ steps.plan.outputs.start }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,17 +63,46 @@ jobs:
           EVENT: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
         run: |
-          if [ "$EVENT" = "workflow_dispatch" ]; then mode="mode=forecast"
-          elif [ "$SCHEDULE" = "20 12 * * *" ]; then mode="mode=actuals"
-          else mode=$(python scripts/plan_run.py); fi
-          echo "$mode" | tee -a "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "workflow_dispatch" ]; then plan="mode=forecast"
+          elif [ "$SCHEDULE" = "20 12 * * *" ]; then plan="mode=actuals"
+          else plan=$(python scripts/plan_run.py); fi
+          echo "$plan" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Wait for the morning's weather runs
-        if: steps.plan.outputs.mode == 'forecast' && steps.plan.outputs.wait > 0
-        run: sleep ${{ steps.plan.outputs.wait }}
+      - name: Wait for the morning's weather runs (at most 5 hours, the next job waits the rest)
+        if: steps.plan.outputs.mode == 'forecast' && steps.plan.outputs.start
+        env:
+          START: ${{ steps.plan.outputs.start }}
+        run: |
+          left=$(( START - $(date +%s) ))
+          if [ "$left" -gt 18000 ]; then left=18000; fi
+          if [ "$left" -gt 0 ]; then sleep "$left"; fi
+
+  forecast:
+    needs: plan
+    if: needs.plan.outputs.mode != 'skip'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Wait for the rest of the time
+        if: needs.plan.outputs.mode == 'forecast' && needs.plan.outputs.start
+        env:
+          START: ${{ needs.plan.outputs.start }}
+        run: |
+          left=$(( START - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then sleep "$left"; fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main     # newest store, also when this run has waited in the queue
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
 
       - name: Restore data cache
-        if: steps.plan.outputs.mode != 'skip'
         uses: actions/cache/restore@v4
         with:
           path: data
@@ -77,24 +110,24 @@ jobs:
           restore-keys: data-
 
       - name: Forecast tomorrow and rebuild dashboard
-        if: steps.plan.outputs.mode == 'forecast'
+        if: needs.plan.outputs.mode == 'forecast'
         env:
           ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
-        run: python scripts/forecast_live.py
+        run: |     # a second try is quick: the first one has already refreshed most caches
+          python scripts/forecast_live.py || { sleep 120; python scripts/forecast_live.py; }
 
       - name: Add published prices and rebuild dashboard
-        if: steps.plan.outputs.mode == 'actuals'
+        if: needs.plan.outputs.mode == 'actuals'
         run: python scripts/forecast_live.py --actuals-only
 
       - name: Save data cache
-        if: always() && (steps.plan.outputs.mode == 'forecast' || steps.plan.outputs.mode == 'actuals')
+        if: always() && (needs.plan.outputs.mode == 'forecast' || needs.plan.outputs.mode == 'actuals')
         uses: actions/cache/save@v4
         with:
           path: data
           key: data-${{ github.run_id }}
 
       - name: Commit forecast
-        if: steps.plan.outputs.mode != 'skip'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -104,19 +137,16 @@ jobs:
           git push
 
       - name: Prepare Pages site
-        if: steps.plan.outputs.mode != 'skip'
         run: |
           mkdir -p site
           cp live/dashboard.html site/index.html
 
       - uses: actions/upload-pages-artifact@v3
-        if: steps.plan.outputs.mode != 'skip'
         with:
           path: site
 
   deploy:
     needs: forecast
-    if: needs.forecast.outputs.mode != 'skip'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

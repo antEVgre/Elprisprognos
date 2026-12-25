@@ -9,8 +9,9 @@ Every morning before gate closure a GitHub Actions job
 weeks of every source, re-estimates the models, forecasts the next 7 days with 5–95 %
 quantiles and commits the result to [`live/`](../live/). A second run at 13:20 CET adds the
 published auction prices to the dashboard. GitHub starts scheduled jobs hours late
-and drops most of them, so the workflow has many slots from the evening before. A run that starts early
-waits until 07:00 UTC ([`plan_run.py`](../scripts/plan_run.py)); once a live forecast exists the others stop.
+and drops most of them, so the workflow has many slots from the evening before. A run that starts
+after midnight waits until 07:00 UTC ([`plan_run.py`](../scripts/plan_run.py)). The next run queues behind it: it stops if a
+live forecast exists, and otherwise tries again.
 
 * `live/forecasts.parquet`: every forecast with its horizon and issue time. Seeded with
   the backtest of every horizon so that the quantiles have 182 days to calibrate on. Only
