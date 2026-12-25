@@ -12,7 +12,7 @@ stage 3 (probabilistic forecasts: quantiles and uncertainty intervals) and stage
 forecasts and German residual load, see *Wind, solar and German residual load*) done. Stage 4, a
 daily live forecast with a dashboard, runs on GitHub Actions (see *Live forecast*). A battery that
 trades on the forecast captures 84 % of the profit of perfect foresight (see *What the forecast is worth*). Tomorrow's price is also
-forecast per 15 minutes (see *A price per 15 minutes*).
+forecast per 15 minutes (see *A price per 15 minutes*), with a range for what a battery could earn (see *How sure is a battery's daily profit?*).
 
 A step-by-step walkthrough of the code, the market mechanisms behind each choice and exercises (in Swedish) is in [`docs/walkthrough.md`](docs/walkthrough.md).
 
@@ -728,8 +728,47 @@ rules: lower pinball loss than the hourly band (p < 0.05), and coverage of 45–
   error history there. What it adds is slightly better coverage: 89 % against 87 % for the 90 % band.
 * **The bands are still a little too narrow**, the 50 % band most (46 %). Coverage swings by month: the 90 % band held 82 % of the quarters in
   September 2026 and 98 % in November, because a 182-day window follows a change in volatility slowly.
-* **Limits.** One year of data, on which the hourly forecast was also chosen. Each quarter is described on its own; the bands say nothing about how quarters
-  move together, so they cannot be added up to a range for a battery's daily profit.
+* **Limits.** One year of data, on which the hourly forecast was also chosen. Each quarter is described on its own; how quarters
+  move together, which decides the range of a battery's daily profit, is the next section.
+
+### How sure is a battery's daily profit? Price scenarios
+
+A battery's profit adds up 96 prices, so its uncertainty depends on how their errors move *together*, which the bands do not say.
+A forecast error lasts: errors one hour apart have a rank correlation of 0.85, six hours apart 0.38. A **scenario** is one
+possible price path for the whole day, and the profit of the plan over many scenarios gives its range
+([`scenarios.py`](src/elprisprognos/scenarios.py),
+[`scripts/run_scenario_experiment.py`](scripts/run_scenario_experiment.py)). Same battery, plan, halves and 182-day window as above.
+**Fixed before the test half:** the method (lowest validation pinball loss of the daily profit) and two rules: lower loss than
+independent quarters (p < 0.05), and coverage of 40–60 % and 85–95 % of the days (one profit a day makes coverage noisier than for the bands).
+
+| How the quarters move together | Validation pinball, EUR | Test pinball, EUR | Test cover 50 / 90 % | Test 90 % width, EUR |
+|---|---|---|---|---|
+| Independently (what adding up the bands assumes) | 21.8 | 27.2 | 24 / 51 | 125 |
+| All at the same quantile | 20.7 | 26.4 | 25 / 64 | 177 |
+| Whole error paths of past days | 20.1 | 24.8 | 50 / 84 | 273 |
+| Published bands, ordered like past days (Schaake shuffle) | 20.1 | 24.7 | 49 / 84 | 271 |
+| **Published bands, Gaussian copula (chosen, live)** | **20.0** | **24.5** | **49 / 86** | **286** |
+| *No scenarios: how far past plans ended from their expected profit* | 20.4 | 24.2 | 44 / 86 | 238 |
+
+![Battery profit range](reports/battery_scenarios.png)
+
+* **Both rules pass.** Pinball loss is 9.9 % lower than with independent quarters (p < 0.001; validation −8.0 %), also for the other
+  batteries tried (1 h, 4 h, higher wear cost).
+* **Independence is badly wrong.** Its "90 %" range held 51 % of the days: errors that last for hours do not
+  average out over the plan's few charging and discharging blocks.
+* **The opposite extreme fails too.** If the whole day is high or low together, buying and selling errors largely cancel and the range is again
+  too narrow. What matters is the *difference* between the hours bought and the hours sold.
+* **A far simpler range does as well.** Adding past profit misses to the expected profit has a slightly lower loss on the test half (24.2 against 24.5,
+  p = 0.43). Scenarios are not needed for this one battery. They are used because the same scenarios serve any battery or plan, and the
+  simple range has to be rebuilt for each.
+* **The three methods with a realistic dependence are practically equal**, on both halves. The choice between them is not a finding.
+* **The middle is too optimistic.** The median forecast profit was 142 EUR a day on the test half, the outcome 130 (validation: 107
+  against 110). The plan's profit at the forecast prices, 127 EUR, was closer.
+* **It cannot tell which days will lose money.** The scenarios gave a loss 5.5 % probability on average; 14 of 182 days (7.7 %) lost. As a daily warning the
+  probability was no better than a constant (Brier 0.071 for both), so it is not published.
+* **The coverage rule passed narrowly.** With two other random seeds the 90 % range held 85.2 % and 86.3 %; the limit was 85 %. In August
+  2026 it held only 68 %, when volatility rose faster than a 182-day window follows.
+* **Limits.** One year of data, on which the forecast underneath was also chosen; no grid fees, taxes or other markets.
 
 ## Forecasts 2–7 days ahead
 
@@ -789,6 +828,7 @@ waits until 07:00 UTC ([`plan_run.py`](scripts/plan_run.py)); once a live foreca
   conservative until then.
 * `live/spikes.parquet`: tomorrow's probability of a price spike per hour (see *A separate model for price spikes*).
 * `live/quarters.parquet`: tomorrow's price per 15 minutes with 5–95 % quantiles; every hour averages to the published hourly forecast.
+* `live/battery.parquet`: the plan of a 1 MW / 2 MWh battery for tomorrow and the 5–95 % quantiles of its profit.
 * `live/scores.csv`: one row per settled live forecast (delivery day x horizon).
 
 ```bash
@@ -930,6 +970,7 @@ python scripts/run_spike_experiment.py  # price-spike model (~15 min first time)
 python scripts/run_battery_value.py     # what the forecast is worth to a battery (after the spike experiment)
 python scripts/run_quarter_experiment.py  # 15-minute forecast (~2 min, after the spike experiment)
 python scripts/run_quarter_bands_experiment.py  # 15-minute bands (~2 min, after the spike experiment)
+python scripts/run_scenario_experiment.py  # range of a battery's daily profit (~1 min, after the bands)
 python -m pytest tests
 ```
 
@@ -960,6 +1001,7 @@ src/elprisprognos/spikes.py    price-spike probability: threshold, features, cla
 src/elprisprognos/battery.py   battery plan on a forecast, settled at actual prices
 src/elprisprognos/quarters.py  15-minute forecast: shape within the hour on top of the hourly forecast
 src/elprisprognos/quarter_bands.py  uncertainty bands for the 15-minute forecast
+src/elprisprognos/scenarios.py  price scenarios for a whole day, range of a battery's daily profit
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
 scripts/run_gas_experiment.py  TTF gas price: with vs without, DM tests
@@ -975,6 +1017,7 @@ scripts/run_spike_experiment.py  price-spike model vs the production forecast
 scripts/run_battery_value.py   battery profit per forecast, sensitivities, figure
 scripts/run_quarter_experiment.py  15-minute forecast vs the flat hourly one, error and battery profit
 scripts/run_quarter_bands_experiment.py  15-minute bands: five methods, pinball loss and coverage
+scripts/run_scenario_experiment.py  range of a battery's daily profit: five kinds of scenarios
 scripts/plot_outages.py        nuclear UMM figure
 scripts/run_probabilistic.py   quantile forecasts: burn-in, calibration, evaluation
 scripts/forecast_live.py       daily live forecast (incremental data update + forecast)

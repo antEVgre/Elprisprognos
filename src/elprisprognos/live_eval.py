@@ -263,3 +263,22 @@ def quarter_board(live_dir: Path, quarters: pd.DataFrame, fc: pd.DataFrame) -> d
                   "cover90": s.actual.between(s["q0.05"], s["q0.95"]).mean(),
                   "pinball": _pinball(s).mean(), "pinball_hourly": pinball(flat_band).mean()}
     return board
+
+
+def battery_board(live_dir: Path, quarters: pd.DataFrame) -> dict | None:
+    """Live score of the battery's profit range: the stored plans settled at the actual 15-minute
+    prices. Settled days issued before gate closure only."""
+    from .scenarios import plan_profit
+    path = Path(live_dir) / "battery.parquet"
+    if not path.exists():
+        return None
+    s = pd.read_parquet(path)
+    s = s[(s.source == "live") & (s.issued_at < [gate_closure(d) for d in s.delivery_day])
+          & s.delivery_day.isin(quarters.index)]
+    if s.empty:
+        return None
+    s = s.assign(actual=[float(plan_profit(np.asarray(v, dtype=float), quarters.loc[d].to_numpy()))
+                         for d, v in zip(s.delivery_day, s.volumes)])
+    return {"days": len(s), "profit": s.actual.mean(), "median": s["q0.50"].mean(),
+            "cover50": s.actual.between(s["q0.25"], s["q0.75"]).mean(),
+            "cover90": s.actual.between(s["q0.05"], s["q0.95"]).mean(), "pinball": pinball(s).mean()}

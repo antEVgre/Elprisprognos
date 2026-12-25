@@ -27,9 +27,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from elprisprognos.data import load_matrix  # noqa: E402
 from elprisprognos.live import TZ, scorecard  # noqa: E402
-from elprisprognos.live_eval import (MIN_DAYS_DM, SHADOW_MIN_DAYS, shadow_board,  # noqa: E402
+from elprisprognos.live_eval import (MIN_DAYS_DM, SHADOW_MIN_DAYS, battery_board, shadow_board,  # noqa: E402
                                      quarter_board, spike_board, update_scores)
 from elprisprognos.quarters import quarter_matrix  # noqa: E402
+from elprisprognos.scenarios import plan_profit  # noqa: E402
 
 TEST_START = pd.Timestamp("2025-12-15")      # first day of the out-of-sample test year
 TEST_LABEL = "15 Dec 2025 – 14 Dec 2026"
@@ -212,6 +213,34 @@ def steps_svg(quarter, hour, tips, actual=None, title="", bands=None):
     return '<div class="chartwrap">' + "\n".join(out) + '<div class="tip" hidden></div></div>'
 
 
+def range_svg(q05, q25, mid, q75, q95, actual=None, title=""):
+    """One horizontal range: 90 % and 50 % bands, the middle value and the outcome if known."""
+    h, top, bot = 92, 34, 58
+    ends = [0.0, q05, q95] + ([actual] if actual is not None else [])
+    pad = 0.06 * (max(ends) - min(ends) or 1.0)
+    lo, hi = min(ends) - pad, max(ends) + pad
+    sx = _scale(lo, hi, PAD_L, W - PAD_R)
+    out = [f'<svg viewBox="0 0 {W} {h}" role="img" aria-label="{esc(title)}">']
+    for t in _ticks(lo, hi, 7):
+        out.append(f'<line x1="{sx(t):.1f}" x2="{sx(t):.1f}" y1="{top - 6}" y2="{bot + 6}" class="{"axis" if abs(t) < 1e-9 else "grid"}"/>')
+        out.append(f'<text x="{sx(t):.1f}" y="{bot + 24}" class="tick" text-anchor="middle">{_fmt(t)} €</text>')
+    for a, b, cls in ((q05, q95, "b90"), (q25, q75, "b50")):
+        out.append(f'<rect x="{sx(a):.1f}" y="{top}" width="{max(sx(b) - sx(a), 1):.1f}" height="{bot - top}" rx="4" class="{cls}"/>')
+    out.append(f'<circle cx="{sx(mid):.1f}" cy="{(top + bot) / 2}" r="5.5" class="mark"/>')
+    out.append(f'<text x="{sx(mid):.1f}" y="{top - 12}" class="mlabel" text-anchor="middle">{_fmt(mid)} €</text>')
+    if actual is not None:
+        out.append(f'<line x1="{sx(actual):.1f}" x2="{sx(actual):.1f}" y1="{top - 5}" y2="{bot + 5}" class="actual" style="stroke-width:3"/>')
+    return "\n".join(out) + "</svg>"
+
+
+def _clock_ranges(on: np.ndarray) -> str:
+    """'02:15–04:30 and 13:00–14:00' for the quarters where ``on`` is true."""
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], on.astype(int), [0]])))
+    t = [f"{i // 4:02d}:{15 * (i % 4):02d}" for i in edge]
+    parts = [f"{a}–{b}" for a, b in zip(t[::2], t[1::2])]
+    return " and ".join([", ".join(parts[:-1]), parts[-1]] if len(parts) > 1 else parts)
+
+
 # --------------------------------------------------------------------------- #
 # Numbers
 # --------------------------------------------------------------------------- #
@@ -381,6 +410,39 @@ def build(root: Path = ROOT) -> Path:
                         f"for the hourly forecast, DM p {dm}.{band_live}")
     else:
         quarter_live = "No settled live day yet."
+
+    # ---- what a battery may earn tomorrow (only if it was computed for this day)
+    battery_html, path = "", root / "live" / "battery.parquet"
+    bat = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=["delivery_day"])
+    bat = bat[bat.delivery_day == last_day]
+    if len(bat) == 1:
+        b = bat.iloc[0]
+        vol = np.asarray(b.volumes, dtype=float)
+        intro = ("A battery of 1 MW / 2 MWh buys power when it is cheap and sells it when it is dear. Its plan for the day has "
+                 "to be made before the auction, on the 15-minute forecast. ")
+        if np.abs(vol).max() < 1e-4:
+            battery_html = (f'<h3>What a battery could earn</h3><p>{intro}Tomorrow the expected price differences do not '
+                            'cover losses and wear, so the plan is to stand still.</p>')
+        else:
+            earned = float(plan_profit(vol, qm.loc[last_day].to_numpy())) if last_day in qm.index else None
+            battery_html = (
+                f'<h3>What a battery could earn</h3><p>{intro}It charges {_clock_ranges(vol < -1e-4)} and '
+                f'discharges {_clock_ranges(vol > 1e-4)}. The middle outcome is a profit of <b>{_fmt(b["q0.50"])} €</b>, likely '
+                f'{_fmt(b["q0.25"])} to {_fmt(b["q0.75"])} €.'
+                + (f' At the actual prices the plan earned <b>{_fmt(earned)} €</b>.' if earned is not None else "") + '</p>'
+                '<div class="legend"><span><i class="sw" style="background:var(--series-1);opacity:.42"></i>Likely range (1 day in 2)</span>'
+                '<span><i class="sw" style="background:var(--series-1);opacity:.16"></i>Wide range (9 in 10)</span>'
+                + ('<span><i class="sw ln" style="background:var(--ink)"></i>Actual profit</span>' if earned is not None else "")
+                + '</div>' + range_svg(b["q0.05"], b["q0.25"], b["q0.50"], b["q0.75"], b["q0.95"], earned,
+                                       f"Range of the battery's profit, {last_day:%Y-%m-%d}")
+                + '<p class="note">After losses (85 % round trip) and 10 €/MWh for wear; grid fees, taxes and the investment '
+                  'are not included.</p>')
+    bb = battery_board(root / "live", qm)
+    if bb:
+        battery_live = (f"Live so far: {bb['days']} day{'s' if bb['days'] != 1 else ''}, average profit {bb['profit']:.0f} € against "
+                        f"{bb['median']:.0f} € in the middle of the range; {bb['cover50']:.0%} and {bb['cover90']:.0%} of the days inside the ranges.")
+    else:
+        battery_live = "No settled live day yet."
 
     # ---- the coming week: every horizon from the latest issue day
     issue_day = last_day - pd.Timedelta(days=1)
@@ -588,6 +650,7 @@ days. The auction result is published around 13:00, and every forecast is then s
 <p class="note">Hover over the chart for hourly values. Prices are hourly averages in euro per megawatt-hour
 (€/MWh); divide by 10 for euro cent per kWh.</p>
 {quarter_html}
+{battery_html}
 {risk_html}
 
 <h2>The coming week</h2>
@@ -677,6 +740,15 @@ battery planning on it earned 5.5 % more (p &lt; 0.001). The ranges come from th
 last 182 days, shared by the four quarters of each hour. Same backtest: 46 % and 89 % of the quarters fell inside the
 50 % and 90 % ranges, so the likely range is slightly too narrow; pinball loss 7.86 against 8.07 for the hourly ranges
 (p &lt; 0.001). {quarter_live}</p></details>
+
+<details><summary>Battery profit range</summary>
+<p class="note">The 15-minute ranges cannot be added up to a range for the day, because the errors of different quarters move
+together. The profit range therefore comes from 1,000 price scenarios for the whole day: every quarter follows its published range, and a
+Gaussian copula estimated on the forecast errors of the last 182 days decides how the quarters move together. Backtest
+(15 June – 14 December 2026): the 50 % and 90 % ranges held 49 % and 86 % of the days. Had the quarters been treated as
+independent, the 90 % range would have held 51 %. A simpler range built on how far past plans ended from their expected profit does as well
+(pinball loss 24.2 against 24.5 €, p = 0.43); scenarios are used because they work for any battery and plan.
+The middle of the range was on average 11 € a day too high. {battery_live}</p></details>
 
 <details><summary>Method</summary>
 <p class="note">Mean of LEAR (a regularised linear model on many lagged prices) and LightGBM (gradient-boosted

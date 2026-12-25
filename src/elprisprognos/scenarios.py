@@ -29,6 +29,7 @@ from .battery import Battery, settle
 from .probabilistic import QUANTILES, _scale
 
 METHODS = ("independent", "comonotone", "paths", "schaake", "copula")
+LIVE_METHOD = "copula"      # chosen in scripts/run_scenario_experiment.py
 DRAWS = 1000        # for the methods that sample; the others give one scenario per past day
 
 
