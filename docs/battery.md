@@ -1,6 +1,6 @@
 # Battery value and 15-minute prices
 
-What the forecast is worth to a battery, how the price is forecast per 15 minutes, and how uncertain the profit is.
+What the forecast is worth to a battery, how the price is forecast per 15 minutes, how uncertain the profit is, and what changes when the battery can also sell the reserve FCR-D.
 In short: planning on the forecast captures 84 % of the profit possible with perfect foresight, against 77 % for the best simple
 rule. Forecasting the shape within each hour adds 5.5 %.
 ## What the forecast is worth: a battery trading on it
@@ -42,7 +42,8 @@ four on validation), the candidate using the spike risk, and two decision rules.
 * **Rule 2 fails: the spike risk adds nothing here** (+10 EUR per year, p = 0.95; validation +134,
   p = 0.52). The riskiest hour is nearly always one the plan already sells in (96 % of the 132 days with a
   risk above 30 %), so raising its price changes little: the plan is identical on 75 % of all days. The probability may still matter where a choice has to be made *between* uses, such as
-  holding energy back for the intraday or reserve markets. That is not tested.
+  holding energy back for the intraday market. That is not tested; the choice between day-ahead and FCR-D is
+  [below](#day-ahead-or-fcr-d-letting-the-battery-choose), without the spike risk.
 * **The edge disappeared in Q4 2026**, the most expensive quarter: both plans captured 74 %. The
   model was better in Q1–Q3 (88 % against 79 % over the three quarters). Losses against perfect
   foresight are concentrated: the 18 worst days (5 %) make up 28 % of them.
@@ -180,3 +181,72 @@ independent quarters (p < 0.05), and coverage of 40–60 % and 85–95 % of the 
 * **The coverage rule passed narrowly.** With two other random seeds the 90 % range held 85.2 % and 86.3 %; the limit was 85 %. In August
   2026 it held only 68 %, when volatility rose faster than a 182-day window follows.
 * **Limits.** One year of data, on which the forecast underneath was also chosen; no grid fees, taxes or other markets.
+
+## Day-ahead or FCR-D? Letting the battery choose
+
+FCR-D pays a battery for standing ready to catch a large frequency disturbance, upwards (deliver power below 49.9 Hz) or
+downwards (absorb it above 50.1 Hz). The same megawatts can trade day-ahead, so the owner weighs two uncertain incomes
+([`fcr.py`](../src/elprisprognos/fcr.py), [`scripts/run_fcr_experiment.py`](../scripts/run_fcr_experiment.py)).
+In short: doing both earns 34 % more than the better market alone, but in that combination our price forecast adds almost nothing.
+
+**The order of the auctions decides what the battery knows.** For delivery day D:
+
+| Closes on D-1 | Market | Known by then |
+|---|---|---|
+| 00:30 | FCR-D, first auction | FCR-D prices to D-1; our forecast for D does not exist yet |
+| 12:00 | Day-ahead | our forecast, and what was sold in the first auction |
+| 18:00 | FCR-D, second auction | the day-ahead prices for D |
+
+At each closing the whole day is optimised again and only the volumes of that market are locked. Both FCR-D auctions pay the marginal
+price, common to Sweden and eastern Denmark; Energinet publishes it openly, SE3 included.
+
+**What FCR-D takes from the battery:** each MW sold needs 20 minutes of energy (or room) and 0.2 MW free in the opposite direction, so 1 MW can
+sell at most 0.83 MW up and 0.83 MW down at once. Sources: Svenska kraftnät on
+[auctions and endurance](https://www.svk.se/aktorsportalen/bidra-med-reserver/om-olika-reserver/fcr-d-ned/) and
+[limited energy storage](https://www.svk.se/en/stakeholders-portal/electricity-market/provision-of-ancillary-services/questions-and-answers-about-reserves/limited-energy-reservoirs-ler/can-a-ler-bid-its-entire-capacity-on-the-fcr-markets/).
+
+**Fixed before the test year:** the expected FCR-D price (the last day's, best of five on validation), the energy in the battery at midnight, the price
+view at 00:30 (7-day mean; our two-day-ahead forecast was no better) and two decision rules. Hourly prices, same battery as in the first section.
+
+| kSEK per MW and year | Validation | Test | of which day-ahead | FCR-D, first | FCR-D, second |
+|---|---|---|---|---|---|
+| Day-ahead only | 427 | 449 | 449 | – | – |
+| FCR-D only | 1,015 | 600 | – | 371 | 229 |
+| One market per day, by a rule of thumb | 971 | 594 | 168 | 256 | 171 |
+| Both, day-ahead prices from the 7-day mean | 1,147 | 797 | 301 | 315 | 181 |
+| **Both, our forecast** | **1,166** | **805** | **316** | **315** | **174** |
+| *Both, day-ahead prices known in advance* | 1,281 | 899 | 440 | 308 | 151 |
+| *Both, FCR-D prices known in advance* | 1,907 | 1,263 | 308 | 442 | 514 |
+| *Perfect foresight* | 2,019 | 1,374 | 435 | 437 | 502 |
+
+![Day-ahead and FCR-D](../reports/battery_fcr.png)
+
+* **Rule 1 passes: combining pays.** 205 kSEK more per MW and year than FCR-D alone (+34 %, p < 0.001; validation +15 %), and better on 85 % of
+  the days. The markets hardly compete: the combination keeps 70 % of the day-ahead profit while selling on average 0.76 MW up and 0.61 MW down.
+  Choosing one market per day gains nothing over FCR-D alone. The value is in the mix within the day.
+* **Rule 2 fails: the forecast adds 8 kSEK, not significant** (+1 %, p = 0.26; validation +1.6 %, p = 0.001). In day-ahead trading alone it is worth 37 kSEK.
+  One reason is structural: the first auction closes before the forecast exists, so both plans sell the same volumes there. The
+  forecast only improves the trades that still fit. In six of the seven variants below its gain is significant, but the largest, for a 4 h battery, is 33 kSEK.
+* **The FCR-D price is the bigger unknown.** Knowing it in advance would add 459 kSEK, against 95 kSEK for the day-ahead price. Much of this sits in rare
+  spikes in the second auction (median price 1 EUR, maximum in the hundreds), so little of it may be predictable. A forecast of FCR-D prices is still the natural next step.
+* **FCR-D income is falling.** FCR-D alone fell from 1,015 to 600 kSEK between the two years, and in Q4 2026 day-ahead
+  trading alone earned more.
+
+| Test year, EUR per MW and year | Day-ahead only | FCR-D only | Both | Gain from combining (p) | Gain from our forecast (p) |
+|---|---|---|---|---|---|
+| Main case | 40,835 | 54,506 | 73,149 | 18,642 (< 0.001) | 732 (0.26) |
+| 1 h battery | 21,509 | 54,506 | 58,021 | 3,515 (0.011) | −462 (0.54) |
+| 4 h battery | 69,955 | 54,506 | 94,874 | 24,919 (< 0.001) | 2,973 (< 0.001) |
+| FCR-D costs 0.50 instead of 0.07 EUR per MW and hour | 40,835 | 48,115 | 67,376 | 19,261 (< 0.001) | 1,335 (0.031) |
+| Trades never free room for FCR-D | 40,835 | 54,506 | 70,531 | 16,025 (< 0.001) | 1,429 (0.019) |
+| FCR-D prices capped at 50 EUR | 40,835 | 48,035 | 69,139 | 21,104 (< 0.001) | 1,291 (0.001) |
+| First FCR-D auction only | 40,835 | 51,661 | 70,575 | 18,914 (< 0.001) | 850 (< 0.001) |
+| FCR-D prices halved | 40,835 | 26,748 | 51,728 | 10,893 (< 0.001) | 2,192 (< 0.001) |
+
+*Gain from combining* is against the better single market in that row. Charging lowers the baseline and so frees power for FCR-D up in the same hour; the
+row "Trades never free room" removes that.
+
+* **Limits.** Every bid is assumed accepted without moving the price. That is reasonable for 1 MW, not for a portfolio: the second auction buys only
+  about 150 MW per product. Bids carry no price limits. Activation is an average cost (0.3 % of the volume, derived from the cycle counts in a
+  [Chalmers thesis](https://research.chalmers.se/publication/551968/file/551968_Fulltext.pdf)), so its effect on the energy left in the battery is not simulated. Prequalification, penalties, aggregator
+  fees, grid fees, investment, mFRR and FCR-N are left out. Monthly average FCR-D prices for both years were seen during data checks, before the rules were fixed.

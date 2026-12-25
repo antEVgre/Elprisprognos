@@ -1,0 +1,400 @@
+{
+  "battery": {
+    "power": 1.0,
+    "energy": 2.0,
+    "efficiency": 0.85,
+    "wear": 10.0
+  },
+  "reserve": {
+    "recovery": 0.2,
+    "endurance": 0.3333333333333333,
+    "cost": 0.07,
+    "netting": true
+  },
+  "sek_per_eur": 11.0,
+  "choices": {
+    "fcr_view": "last day",
+    "soc0": {
+      "day-ahead only": 0.0,
+      "FCR-D only": 1.0,
+      "both": 0.5
+    },
+    "night": "mean of last 7 days",
+    "night_eur": {
+      "mean of last 7 days": 51249.9834723775,
+      "two days ahead": 51170.89494571336
+    },
+    "table": {
+      "both | last day | 0.0": 102023,
+      "both | last day | 0.5": 106010,
+      "both | last day | 1.0": 104323,
+      "FCR-D only | last day | 1.0": 92285,
+      "both | 7-day mean | 0.0": 99174,
+      "both | 7-day mean | 0.5": 102521,
+      "both | 7-day mean | 1.0": 100872,
+      "FCR-D only | 7-day mean | 1.0": 84790,
+      "both | 7-day median | 0.0": 94382,
+      "both | 7-day median | 0.5": 97843,
+      "both | 7-day median | 1.0": 96344,
+      "FCR-D only | 7-day median | 1.0": 79641,
+      "both | 28-day mean | 0.0": 100914,
+      "both | 28-day mean | 0.5": 103958,
+      "both | 28-day mean | 1.0": 102891,
+      "FCR-D only | 28-day mean | 1.0": 88727,
+      "both | 28-day median | 0.0": 93745,
+      "both | 28-day median | 0.5": 97736,
+      "both | 28-day median | 1.0": 96210,
+      "FCR-D only | 28-day median | 1.0": 80162,
+      "day-ahead only | - | 0.0": 38848,
+      "day-ahead only | - | 0.5": 37174,
+      "day-ahead only | - | 1.0": 35256
+    }
+  },
+  "validation": {
+    "single": "FCR-D only",
+    "rules": [
+      {
+        "a": "both",
+        "b": "FCR-D only",
+        "eur_per_year": 13724.815936421404,
+        "p": 3.236552364489425e-05
+      },
+      {
+        "a": "both",
+        "b": "both, simple price rule",
+        "eur_per_year": 1702.6101926159986,
+        "p": 0.0014115613865912481
+      }
+    ],
+    "other": [
+      {
+        "a": "both",
+        "b": "one market per day (rule)",
+        "eur_per_year": 17762.321376448177,
+        "p": 2.1155888939884425e-06
+      }
+    ],
+    "strategies": {
+      "day-ahead only": {
+        "profit": 38848.4212,
+        "day_ahead": 38848.4212,
+        "fcr_early": 0.0,
+        "fcr_late": 0.0,
+        "share_of_perfect": 0.2116,
+        "up_mw": 0.0,
+        "down_mw": 0.0,
+        "sold_mwh_per_day": 2.6514,
+        "top_5pct_days": 0.1987
+      },
+      "FCR-D only": {
+        "profit": 92285.13,
+        "day_ahead": 0.0,
+        "fcr_early": 52616.9263,
+        "fcr_late": 39668.2037,
+        "share_of_perfect": 0.5028,
+        "up_mw": 0.7983,
+        "down_mw": 0.7408,
+        "sold_mwh_per_day": 0.0,
+        "top_5pct_days": 0.2484
+      },
+      "both": {
+        "profit": 106009.9459,
+        "day_ahead": 22513.8954,
+        "fcr_early": 48195.4361,
+        "fcr_late": 35300.6143,
+        "share_of_perfect": 0.5776,
+        "up_mw": 0.7737,
+        "down_mw": 0.6746,
+        "sold_mwh_per_day": 1.5725,
+        "top_5pct_days": 0.1859
+      },
+      "both, simple price rule": {
+        "profit": 104307.3357,
+        "day_ahead": 22815.6729,
+        "fcr_early": 48195.4361,
+        "fcr_late": 33296.2267,
+        "share_of_perfect": 0.5683,
+        "up_mw": 0.7534,
+        "down_mw": 0.6487,
+        "sold_mwh_per_day": 1.8892,
+        "top_5pct_days": 0.1871
+      },
+      "one market per day (rule)": {
+        "profit": 88247.6245,
+        "day_ahead": 3146.0536,
+        "fcr_early": 48772.8176,
+        "fcr_late": 36328.7532,
+        "share_of_perfect": 0.4808,
+        "up_mw": 0.7267,
+        "down_mw": 0.6662,
+        "sold_mwh_per_day": 0.3028,
+        "top_5pct_days": 0.2442
+      },
+      "both, day-ahead known": {
+        "profit": 116429.7279,
+        "day_ahead": 35082.7011,
+        "fcr_early": 48198.5393,
+        "fcr_late": 33148.4875,
+        "share_of_perfect": 0.6343,
+        "up_mw": 0.7521,
+        "down_mw": 0.6515,
+        "sold_mwh_per_day": 1.8006,
+        "top_5pct_days": 0.1738
+      },
+      "both, FCR-D known": {
+        "profit": 173390.3706,
+        "day_ahead": 22608.5908,
+        "fcr_early": 55582.9816,
+        "fcr_late": 95198.7982,
+        "share_of_perfect": 0.9446,
+        "up_mw": 0.7728,
+        "down_mw": 0.6726,
+        "sold_mwh_per_day": 1.5932,
+        "top_5pct_days": 0.3434
+      },
+      "perfect foresight": {
+        "profit": 183550.9877,
+        "day_ahead": 34523.3366,
+        "fcr_early": 55790.7664,
+        "fcr_late": 93236.8846,
+        "share_of_perfect": 1.0,
+        "up_mw": 0.7551,
+        "down_mw": 0.6497,
+        "sold_mwh_per_day": 1.7883,
+        "top_5pct_days": 0.3267
+      }
+    }
+  },
+  "test": {
+    "single": "FCR-D only",
+    "rules": [
+      {
+        "a": "both",
+        "b": "FCR-D only",
+        "eur_per_year": 18642.488425137995,
+        "p": 8.986347544173655e-18
+      },
+      {
+        "a": "both",
+        "b": "both, simple price rule",
+        "eur_per_year": 731.934324065558,
+        "p": 0.25832858501845357
+      }
+    ],
+    "other": [
+      {
+        "a": "both",
+        "b": "one market per day (rule)",
+        "eur_per_year": 19125.52450501371,
+        "p": 1.068727869216306e-36
+      }
+    ],
+    "strategies": {
+      "day-ahead only": {
+        "profit": 40835.0266,
+        "day_ahead": 40835.0266,
+        "fcr_early": 0.0,
+        "fcr_late": 0.0,
+        "share_of_perfect": 0.3268,
+        "up_mw": 0.0,
+        "down_mw": 0.0,
+        "sold_mwh_per_day": 2.5722,
+        "top_5pct_days": 0.1611
+      },
+      "FCR-D only": {
+        "profit": 54506.1868,
+        "day_ahead": 0.0,
+        "fcr_early": 33720.645,
+        "fcr_late": 20785.5418,
+        "share_of_perfect": 0.4362,
+        "up_mw": 0.8249,
+        "down_mw": 0.7385,
+        "sold_mwh_per_day": 0.0,
+        "top_5pct_days": 0.2582
+      },
+      "both": {
+        "profit": 73148.6752,
+        "day_ahead": 28733.8173,
+        "fcr_early": 28613.7857,
+        "fcr_late": 15801.0722,
+        "share_of_perfect": 0.5854,
+        "up_mw": 0.7581,
+        "down_mw": 0.6046,
+        "sold_mwh_per_day": 1.8146,
+        "top_5pct_days": 0.1759
+      },
+      "both, simple price rule": {
+        "profit": 72416.7409,
+        "day_ahead": 27370.7223,
+        "fcr_early": 28613.7857,
+        "fcr_late": 16432.2329,
+        "share_of_perfect": 0.5796,
+        "up_mw": 0.7518,
+        "down_mw": 0.5943,
+        "sold_mwh_per_day": 1.9936,
+        "top_5pct_days": 0.1879
+      },
+      "one market per day (rule)": {
+        "profit": 54023.1507,
+        "day_ahead": 15235.2512,
+        "fcr_early": 23267.8859,
+        "fcr_late": 15520.0136,
+        "share_of_perfect": 0.4324,
+        "up_mw": 0.5362,
+        "down_mw": 0.4559,
+        "sold_mwh_per_day": 1.0563,
+        "top_5pct_days": 0.2375
+      },
+      "both, day-ahead known": {
+        "profit": 81772.2773,
+        "day_ahead": 39999.9385,
+        "fcr_early": 28030.9627,
+        "fcr_late": 13741.376,
+        "share_of_perfect": 0.6545,
+        "up_mw": 0.7303,
+        "down_mw": 0.5947,
+        "sold_mwh_per_day": 1.9403,
+        "top_5pct_days": 0.1564
+      },
+      "both, FCR-D known": {
+        "profit": 114854.7436,
+        "day_ahead": 27999.4589,
+        "fcr_early": 40153.0566,
+        "fcr_late": 46702.228,
+        "share_of_perfect": 0.9192,
+        "up_mw": 0.7586,
+        "down_mw": 0.6058,
+        "sold_mwh_per_day": 1.7923,
+        "top_5pct_days": 0.3262
+      },
+      "perfect foresight": {
+        "profit": 124944.6404,
+        "day_ahead": 39570.5621,
+        "fcr_early": 39772.1624,
+        "fcr_late": 45601.9158,
+        "share_of_perfect": 1.0,
+        "up_mw": 0.7338,
+        "down_mw": 0.5969,
+        "sold_mwh_per_day": 1.9456,
+        "top_5pct_days": 0.3046
+      }
+    }
+  },
+  "sensitivity": {
+    "1 h battery (1 MWh)": {
+      "day-ahead only": 21508.827,
+      "FCR-D only": 54506.1868,
+      "both": 58020.891,
+      "gain_combining": 3514.7042,
+      "p1": 0.0107,
+      "gain_forecast": -461.7454,
+      "p2": 0.5424
+    },
+    "4 h battery (4 MWh)": {
+      "day-ahead only": 69954.9968,
+      "FCR-D only": 54506.1868,
+      "both": 94874.1287,
+      "gain_combining": 24919.1319,
+      "p1": 0.0,
+      "gain_forecast": 2972.5223,
+      "p2": 0.0
+    },
+    "FCR-D costs 0.50 EUR/MW,h": {
+      "day-ahead only": 40835.0266,
+      "FCR-D only": 48114.5003,
+      "both": 67375.8666,
+      "gain_combining": 19261.3663,
+      "p1": 0.0,
+      "gain_forecast": 1334.6175,
+      "p2": 0.0313
+    },
+    "trades never free room for FCR-D": {
+      "day-ahead only": 40835.0266,
+      "FCR-D only": 54506.1868,
+      "both": 70531.0027,
+      "gain_combining": 16024.8159,
+      "p1": 0.0,
+      "gain_forecast": 1429.1095,
+      "p2": 0.0186
+    },
+    "FCR-D prices capped at 50 EUR": {
+      "day-ahead only": 40835.0266,
+      "FCR-D only": 48034.5327,
+      "both": 69138.758,
+      "gain_combining": 21104.2253,
+      "p1": 0.0,
+      "gain_forecast": 1290.8985,
+      "p2": 0.0011
+    },
+    "first FCR auction only": {
+      "day-ahead only": 40835.0266,
+      "FCR-D only": 51660.5164,
+      "both": 70574.6948,
+      "gain_combining": 18914.1784,
+      "p1": 0.0,
+      "gain_forecast": 850.3479,
+      "p2": 0.0
+    },
+    "FCR-D prices halved": {
+      "day-ahead only": 40835.0266,
+      "FCR-D only": 26747.7776,
+      "both": 51727.5489,
+      "gain_combining": 10892.5222,
+      "p1": 0.0,
+      "gain_forecast": 2192.2344,
+      "p2": 0.0003
+    }
+  },
+  "by_quarter": {
+    "2025Q4": {
+      "day-ahead only": 481.3,
+      "FCR-D only": 1804.4,
+      "both": 2060.9,
+      "both, simple price rule": 2037.3,
+      "one market per day (rule)": 1804.4,
+      "both, day-ahead known": 2280.6,
+      "both, FCR-D known": 2075.7,
+      "perfect foresight": 2358.4
+    },
+    "2026Q1": {
+      "day-ahead only": 8393.1,
+      "FCR-D only": 16710.4,
+      "both": 20074.6,
+      "both, simple price rule": 19391.1,
+      "one market per day (rule)": 15406.2,
+      "both, day-ahead known": 22197.9,
+      "both, FCR-D known": 30779.8,
+      "perfect foresight": 32797.4
+    },
+    "2026Q2": {
+      "day-ahead only": 11432.7,
+      "FCR-D only": 14986.1,
+      "both": 19154.8,
+      "both, simple price rule": 19114.0,
+      "one market per day (rule)": 13130.4,
+      "both, day-ahead known": 20636.3,
+      "both, FCR-D known": 33693.7,
+      "perfect foresight": 35752.7
+    },
+    "2026Q3": {
+      "day-ahead only": 11559.8,
+      "FCR-D only": 12460.1,
+      "both": 18835.8,
+      "both, simple price rule": 18619.5,
+      "one market per day (rule)": 13863.0,
+      "both, day-ahead known": 20429.1,
+      "both, FCR-D known": 27455.1,
+      "perfect foresight": 29802.5
+    },
+    "2026Q4": {
+      "day-ahead only": 8968.0,
+      "FCR-D only": 8545.1,
+      "both": 13022.6,
+      "both, simple price rule": 13254.8,
+      "one market per day (rule)": 9819.1,
+      "both, day-ahead known": 16228.3,
+      "both, FCR-D known": 20850.4,
+      "perfect foresight": 24233.6
+    }
+  }
+}

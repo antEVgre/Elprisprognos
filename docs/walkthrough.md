@@ -462,6 +462,19 @@ Ett **scenario** är en möjlig prisbana för hela dygnet. Räknar du planens vi
 
 **Svagheter:** mitten av intervallet låg i snitt 11 EUR per dag för högt, och scenarierna kunde inte peka ut vilka dagar som skulle gå med förlust. Därför visas ingen förlustrisk på dashboarden.
 
+### Elhandel eller FCR-D? Batteriet får välja (`fcr.py`)
+
+FCR-D är reserven som fångar upp stora frekvensstörningar. Du får betalt per MW och timme för att stå redo, uppåt eller nedåt. Samma effekt kan i stället handla på day-ahead.
+
+**Budordningen avgör vad du vet.** Dagen före leverans stänger FCR-D:s första auktion 00:30, day-ahead 12:00 och FCR-D:s andra auktion 18:00. Koden räknar om hela dygnet vid varje stängning men låser bara volymerna på den marknad som stänger. Morgonens prisprognos finns alltså inte när den första auktionen stänger.
+
+**Vad 1 MW FCR-D kostar batteriet:** 20 minuters energi i rätt riktning och 0,2 MW ledig effekt åt andra hållet, för att kunna återställa laddningsnivån. Därför kan 1 MW sälja högst 0,83 MW upp och 0,83 MW ned samtidigt.
+
+* **Kombinationen tjänade 805 000 kr per MW** på teståret, mot 600 000 kr för bara FCR-D och 449 000 kr för bara elhandel. Marknaderna konkurrerar mindre än man tror: batteriet behöll 70 % av elhandelsvinsten.
+* **Prognosen tillförde nästan ingenting i kombinationen** (8 000 kr, p = 0,26), mot 37 000 kr i ren elhandel. Regeln var bestämd i förväg, så det räknas som ett nej.
+* **FCR-D-priset är den stora okända.** Att känna det i förväg vore värt 459 000 kr, mot 95 000 kr för day-ahead-priset. En del är sällsynta pristoppar i den andra auktionen, som kan vara omöjliga att förutse.
+* **Intäkten från FCR-D faller:** från 1 015 000 till 600 000 kr mellan valideringsåret och teståret.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.
