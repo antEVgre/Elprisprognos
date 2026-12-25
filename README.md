@@ -44,6 +44,11 @@ More in [What drives the SE3 price](docs/what-drives-se3-prices.md).
 Two rules keep the results honest. Automated tests check that later information cannot reach a forecast. For the
 later experiments, the condition for going live was set before the test run, and [several ideas failed it](docs/experiments.md).
 
+## How it was built
+
+I built this with Claude, an AI assistant, which wrote most of the code and documentation. I set the goals, the principles for an
+honest evaluation and the direction of the work.
+
 ## Limitations
 
 * The test year has been used for more than a dozen model comparisons, so its results may be somewhat optimistic. The
