@@ -8,7 +8,7 @@
 # never overwrites a live forecast.
 #
 # Also runs two shadow day-ahead models on fresher weather (live/shadow.parquet; see the
-# README, "Shadow test"); they never change the published forecast.
+# docs/live.md, "Shadow test"); they never change the published forecast.
 #
 # Needs the repository secret ENTSOE_API_KEY. The first run downloads the full
 # history (~2 hours, mostly ENTSO-E, plus ~15 minutes for the wind/solar and German load history; weather for lead times 3-7 days is added on the

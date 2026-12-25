@@ -47,7 +47,7 @@ datakällor ──► (dag × timme)-matriser ──► features justerade till 
 
 `data.py` hämtar SE3-priser från Energinets öppna API (`data.py:26`), som återpublicerar Nord Pools resultat utan nyckel. Två saker är värda att förstå:
 
-* **15-minutersmarknaden.** Sedan leveransdag 2025-10-01 handlas day-ahead i 15-minutersperioder (MTU). Koden syr ihop det gamla timdatasetet och det nya kvartsdatasetet vid `cutover` (`data.py:51`) och tar timmedel (`data.py:77`). Det ger en enhetlig historik tillbaka till 2016, men döljer kvartsprofilen inom timmen. Det står som begränsning i README.
+* **15-minutersmarknaden.** Sedan leveransdag 2025-10-01 handlas day-ahead i 15-minutersperioder (MTU). Koden syr ihop det gamla timdatasetet och det nya kvartsdatasetet vid `cutover` (`data.py:51`) och tar timmedel (`data.py:77`). Det ger en enhetlig historik tillbaka till 2016, men döljer kvartsprofilen inom timmen. Det står som begränsning i `docs/method.md`.
 * **Sommartid.** En leveransdag har 23 eller 25 timmar två gånger per år. `to_daily_matrix` (`data.py:69-89`) gör alltid 24 kolumner: dubbeltimmen på hösten medelvärdesbildas, den saknade på våren interpoleras (`data.py:86`). Det är standard i litteraturen (Lago m.fl. 2021) och gör att "timme 8 på dag D" alltid betyder samma sak. Testet `test_dst_days_have_24_hours` (`tests/test_no_leakage.py:40`) skyddar detta.
 
 Varför en matris och inte en lång tidsserie? Därför att problemet *är* 24 samtidiga prognoser som görs vid samma tidpunkt med samma information. Timme 23 på D är inte "längre fram" än timme 0, båda bestäms i samma auktion.
@@ -91,7 +91,7 @@ Därför laddar `download_nuclear_umm` ner hela revisionshistoriken per avbrott 
 1. **Strukturellt.** Backtesten skickar bara historik *till och med D-1* till modellen (`evaluate.py:19`). Modellen kan inte titta på det den ska gissa.
 2. **Förgiftningstest.** `test_forecast_ignores_target_and_future` (`tests/test_no_leakage.py:26-37`) sätter alla priser från D och framåt till 10⁶ och kräver identiska prognoser. Det är ett enkelt men kraftfullt mönster: *ändra framtiden och se att inget händer*.
 
-En känd svaghet som står i README: ENTSO-E:s lastprognos lagras som den ser ut i dag. Om TSO:n reviderat en prognos efter auktionen är historiken lite bättre än vad som var känt i realtid.
+En känd svaghet som står i `docs/method.md`: ENTSO-E:s lastprognos lagras som den ser ut i dag. Om TSO:n reviderat en prognos efter auktionen är historiken lite bättre än vad som var känt i realtid.
 
 **Läs:** `entsoe_data.py:1-20`, `outages.py:1-34` och `223-261`, `tests/test_no_leakage.py`, `tests/test_outages.py`.
 
@@ -159,7 +159,7 @@ Prognosen görs i z-rummet och transformeras tillbaka med `sinh(...) * mad + med
 * **Lasso** (L1) krymper koefficienter och sätter många till exakt noll. Det ger variabelselektion per timme och en tolkningsbar modell. Ridge (L2) krymper men behåller allt. Lago m.fl. rekommenderar Lasso-varianten som linjärt standardriktmärke.
 * **`LassoLarsIC(criterion="aic")`** räknar hela regulariseringsvägen med LARS och väljer straffet λ som minimerar AIC *på träningsdatan*. Alternativet vore korsvalidering, men det är långsamt (modellen skattas om 24 gånger per dag i 730 dagar) och knepigt att göra rätt på tidsserier. Framför allt betyder AIC att **ingen hyperparameter justeras mot valideringen eller testet**.
 
-Modellen skattas om från början varje dag på ett rullande fönster om 728 dagar (`pipeline.py:48`). Två år var något bättre än ett, men skillnaden var inte signifikant (README).
+Modellen skattas om från början varje dag på ett rullande fönster om 728 dagar (`pipeline.py:48`). Två år var något bättre än ett, men skillnaden var inte signifikant (`docs/results.md`).
 
 Två praktiska detaljer: dagar med saknad exogen data tas bort ur träningen (`models.py:153-156`), men saknas något för *prognosdagen* kastas ett fel i stället för att gissa. Alla features standardiseras på träningsfönstret innan Lasso (`models.py:158-160`), annars skulle straffet bero på enheten (MW mot m/s).
 
@@ -195,7 +195,7 @@ För varje dag i utvärderingsperioden: ge modellen historiken fram till D-1, sk
 * **Validering** 2024-12-15 – 2025-12-14: här jämförs och väljs modeller.
 * **Test** 2025-12-15 – 2026-12-14: ska bara användas för att rapportera.
 
-Ärligt sagt har teståret inte hållits helt orört. Väderarkivet börjar i mars 2024, för sent för att träna inför valideringsåret, så alla vädermodeller kunde bara utvärderas på test (`scripts/run_backtest.py:52` hoppar över `_wx`-modeller på validering). Specifikationen var fixerad i förväg, men teståret har sedan använts i flera omgångar jämförelser (väder, ENTSO-E, UMM, gas). Varje gång man väljer något efter att ha sett testresultatet läcker lite information från testet in i modellvalet. README säger detta öppet. Därför är **liveprognoserna** (avsnitt 8) den enda utvärderingen som inget val kan ha anpassats mot.
+Ärligt sagt har teståret inte hållits helt orört. Väderarkivet börjar i mars 2024, för sent för att träna inför valideringsåret, så alla vädermodeller kunde bara utvärderas på test (`scripts/run_backtest.py:52` hoppar över `_wx`-modeller på validering). Specifikationen var fixerad i förväg, men teståret har sedan använts i flera omgångar jämförelser (väder, ENTSO-E, UMM, gas). Varje gång man väljer något efter att ha sett testresultatet läcker lite information från testet in i modellvalet. README och `docs/results.md` säger detta öppet. Därför är **liveprognoserna** (avsnitt 8) den enda utvärderingen som inget val kan ha anpassats mot.
 
 ### 5.3 Mått (`evaluate.py:40-56`)
 
@@ -212,7 +212,7 @@ För varje dag i utvärderingsperioden: ge modellen historiken fram till D-1, sk
 * Felen aggregeras **per dag** (`evaluate.py:68-69`), eftersom de 24 timmarna i ett dygn sätts i samma auktion och deras fel är starkt korrelerade. Att behandla 8 760 timmar som oberoende observationer skulle ge falskt små p-värden.
 * Kvarvarande autokorrelation mellan dagar hanteras med en Newey–West-varians med 7 dagars lagg (`evaluate.py:73-76`), eftersom fel tenderar att komma i perioder (en kall vecka, ett långt avbrott).
 
-Det här är en av de saker som skiljer ett seriöst prognosarbete från en Kaggle-notebook: varje förbättring i README anges med p-värde.
+Det här är en av de saker som skiljer ett seriöst prognosarbete från en Kaggle-notebook: varje förbättring i `docs/` anges med p-värde.
 
 ### 5.5 Resultat i korthet (test, EUR/MWh)
 
@@ -229,7 +229,7 @@ Det här är en av de saker som skiljer ett seriöst prognosarbete från en Kagg
 
 Den största enskilda förbättringen kom från att gå från naivt till LEAR (−30 %). Den näst största från väder (−11 %).
 
-**Läs:** `evaluate.py`, `scripts/run_backtest.py`, tabellen i `README.md`.
+**Läs:** `evaluate.py`, `scripts/run_backtest.py`, tabellen i `docs/results.md`.
 
 ---
 

@@ -3,7 +3,7 @@
 Usage:
     python scripts/run_backtest.py [--refresh] [--area SE3]
 
-Periods (fixed in advance, see docs/decisions.md):
+Periods (fixed in advance, see docs/method.md):
     validation  2024-12-15 .. 2025-12-14   used to compare/choose models
     test        2025-12-15 .. 2026-12-14   held out, reported once
 """
