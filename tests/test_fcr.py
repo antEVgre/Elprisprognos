@@ -36,6 +36,14 @@ def test_plan_respects_power_and_energy(level, soc0):
         _check(*plan(rng.normal(level, 40, 24), rng.exponential(4, (4, 24)), soc0=soc0), soc0)
 
 
+def test_without_netting_trades_and_reserve_share_the_power():
+    rng, r = np.random.default_rng(2), Reserve(netting=False)
+    for _ in range(10):
+        trade, v = plan(rng.normal(60, 40, 24), rng.exponential(4, (4, 24)), r=r, soc0=1.0)
+        up, down = v[0] + v[2], v[1] + v[3]
+        assert (np.abs(trade) + np.maximum(up + 0.2 * down, down + 0.2 * up)).max() <= 1 + 1e-5
+
+
 def test_reserve_only_sells_five_sixths_in_each_direction():
     trade, v = plan(np.full(24, 50.0), np.full((4, 24), 3.0), soc0=1.0)
     assert np.abs(trade).max() == pytest.approx(0, abs=1e-6)

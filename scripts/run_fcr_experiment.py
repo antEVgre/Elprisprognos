@@ -154,7 +154,7 @@ def plot(runs: dict, single: str, path: Path) -> None:
     bx.set_xticks(x, [p.strftime("%b") for p in s.index])
     bx.set_ylim(0)
     bx.set_ylabel("kSEK per MW and day")
-    bx.set_title("Average daily profit per month, 2026", fontsize=10, loc="left")
+    bx.set_title("Average daily profit per month, 2026 (December: 14 days)", fontsize=10, loc="left")
     bx.legend(frameon=False, fontsize=8)
     for x in (ax, bx):
         x.spines[["top", "right"]].set_visible(False)
@@ -192,6 +192,7 @@ def main() -> None:
         no_late = {k: v * (k[0] == "early") for k, v in fcr.items()}
         cases = {"1 h battery (1 MWh)": dict(b=Battery(energy=1.0)), "4 h battery (4 MWh)": dict(b=Battery(energy=4.0)),
                  "FCR-D costs 0.50 EUR/MW,h": dict(r=Reserve(cost=0.5)),
+                 "trades never free room for FCR-D": dict(r=Reserve(netting=False)),
                  "FCR-D prices capped at 50 EUR": dict(fcr=cap), "first FCR auction only": dict(fcr=no_late),
                  "FCR-D prices halved": dict(fcr={k: v / 2 for k, v in fcr.items()})}
         rows = {}

@@ -53,6 +53,7 @@ class Reserve:
     recovery: float = 0.2       # MW free in the opposite direction per MW sold
     endurance: float = 1 / 3    # hours at full activation
     cost: float = 0.07          # EUR per MW and hour: 0.3 % activation x (wear + energy lost)
+    netting: bool = True        # charging makes room for FCR-D up (and selling for down)
 
 
 # --------------------------------------------------------------------------- #
@@ -130,8 +131,9 @@ def plan(spot: np.ndarray, fcr: np.ndarray, b: Battery = Battery(), r: Reserve =
     both = lambda x, y: [x * eye, y * eye, x * eye, y * eye]    # noqa: E731
     # locked volumes carry the solver's rounding errors, so each stage gets a little more room
     slack, rows = 1e-7 * 30 ** ((trade is not None) + (early is not None)), []
-    rows.append(([-eye, eye, *both(1, r.recovery)], -np.inf, b.power + slack))
-    rows.append(([eye, -eye, *both(r.recovery, 1)], -np.inf, b.power + slack))
+    other = -1 if r.netting else 1              # does a trade the other way free power or use it?
+    rows.append(([other * eye, eye, *both(1, r.recovery)], -np.inf, b.power + slack))
+    rows.append(([eye, other * eye, *both(r.recovery, 1)], -np.inf, b.power + slack))
     rows.append(([nil, nil, *up(1)], -np.inf, b.power))         # never more than rated power
     rows.append(([nil, nil, *down(1)], -np.inf, b.power))
     for soc in (start, end):

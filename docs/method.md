@@ -51,6 +51,7 @@ errors. MAPE is not used because prices near zero make it meaningless.
 | ENTSO-E unavailability of production/generation units (A77/A80) | nuclear outage UMMs with full revision history, SE3 and FI | same key |
 | JAO Nordic publication tool (`publicationtool.jao.eu`), `maxNetPos` | flow-based min/max net positions per zone, hourly, with last-modified time (experiment only) | no |
 | ENTSO-E unavailability of transmission infrastructure (A78) | transmission outage UMMs on SE3's borders and SE4's interconnectors, full revision history (experiment only) | same key |
+| Energinet, `FcrNdDK2` | FCR-D up and down, both auctions, joint price for Sweden and DK2 (used from February 2024, when marginal pricing began) | no |
 | Energinet, same datasets | D-1 prices for SE4, NO2, DK1, DK2, DE (only these zones are published there) | no |
 | ENTSO-E actual generation per type (A75), wind and solar forecasts (A69), load forecast (A65) | realised wind/solar in DE-LU, DK1, DK2, SE3, SE4 (to fit our weather → MW mapping), German load forecast; TSO forecasts only for comparison and the oracle | same key |
 | Open-Meteo Single Runs API (`single-runs-api.open-meteo.com`) | 00 UTC runs of D-1/D-2 (ECMWF IFS, ICON-EU, GFS, ARPEGE, UKMO): fresh-weather experiment and shadow forecasts | no |
@@ -72,6 +73,8 @@ python scripts/run_battery_value.py     # what the forecast is worth to a batter
 python scripts/run_quarter_experiment.py  # 15-minute forecast (~2 min, after the spike experiment)
 python scripts/run_quarter_bands_experiment.py  # 15-minute bands (~2 min, after the spike experiment)
 python scripts/run_scenario_experiment.py  # range of a battery's daily profit (~1 min, after the bands)
+python scripts/run_horizons.py --horizons 2  # two-day-ahead forecast, needed by the next line
+python scripts/run_fcr_experiment.py    # day-ahead, FCR-D or both (~2 min, after the spike experiment)
 python -m pytest tests
 ```
 
@@ -100,6 +103,7 @@ src/elprisprognos/weather_runs.py 00 UTC runs of D-1 and D-2 per model, multi-mo
 src/elprisprognos/hydro.py     hydro balance: reservoir deviation from normal (point-in-time)
 src/elprisprognos/spikes.py    price-spike probability: threshold, features, classifiers, scores
 src/elprisprognos/battery.py   battery plan on a forecast, settled at actual prices
+src/elprisprognos/fcr.py       FCR-D prices, and a battery choosing between day-ahead and FCR-D
 src/elprisprognos/quarters.py  15-minute forecast: shape within the hour on top of the hourly forecast
 src/elprisprognos/quarter_bands.py  uncertainty bands for the 15-minute forecast
 src/elprisprognos/scenarios.py  price scenarios for a whole day, range of a battery's daily profit
@@ -116,6 +120,7 @@ scripts/run_transmission_experiment.py  transmission outages: with vs without, D
 scripts/run_flowbased_experiment.py  flow-based net positions: with vs without vs short-window control
 scripts/run_spike_experiment.py  price-spike model vs the production forecast
 scripts/run_battery_value.py   battery profit per forecast, sensitivities, figure
+scripts/run_fcr_experiment.py  day-ahead, FCR-D or both: three strategies, value of the forecast
 scripts/run_quarter_experiment.py  15-minute forecast vs the flat hourly one, error and battery profit
 scripts/run_quarter_bands_experiment.py  15-minute bands: five methods, pinball loss and coverage
 scripts/run_scenario_experiment.py  range of a battery's daily profit: five kinds of scenarios

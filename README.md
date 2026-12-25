@@ -31,6 +31,8 @@ The average price in the test year was 81 EUR/MWh. The 90 % uncertainty interval
   improvement. They change slowly, so yesterday's prices already reflect most of their effect.
 * **Half the error does not mean twice the profit.** The battery earned 9 % more than with the simple rule, because it
   needs to know which hours are cheap, not the exact price.
+* **A reserve market changes what the forecast is worth.** A battery that also sells the frequency reserve FCR-D earned 34 % more than
+  with FCR-D alone, but the price forecast added almost nothing there: the first reserve auction closes before the forecast is made.
 
 More in [What drives the SE3 price](docs/what-drives-se3-prices.md).
 
@@ -75,7 +77,7 @@ The first download takes about two hours.
 | [What drives the SE3 price](docs/what-drives-se3-prices.md) | The market behind the results, in two pages |
 | [Results in full](docs/results.md) | Every model, uncertainty intervals, 2–7 days ahead |
 | [Experiments](docs/experiments.md) | What was tried, what worked and what did not |
-| [Battery and 15-minute prices](docs/battery.md) | What the forecast is worth |
+| [Battery and 15-minute prices](docs/battery.md) | What the forecast is worth, and day-ahead against the reserve FCR-D |
 | [Live forecast](docs/live.md) | The daily run and how it is scored |
 | [Method and data](docs/method.md) | Models, data sources, code layout, all limitations |
 | [Code walkthrough](docs/walkthrough.md) (in Swedish) | The code and the reasoning, step by step |
