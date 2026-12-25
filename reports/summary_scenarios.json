@@ -1,0 +1,322 @@
+{
+  "validation": {
+    "days": 181,
+    "chosen": "copula",
+    "mean_profit": 110.24,
+    "mean_median_forecast": 106.62,
+    "methods": {
+      "independent": {
+        "pinball": 21.764,
+        "cover50": 0.2044,
+        "width50": 35.4882,
+        "cover90": 0.558,
+        "width90": 87.8941,
+        "below5": 0.232,
+        "above95": 0.2099,
+        "variogram": 4.4479,
+        "p_vs_independent": null,
+        "p_vs_history": 0.0004
+      },
+      "comonotone": {
+        "pinball": 20.7073,
+        "cover50": 0.326,
+        "width50": 51.542,
+        "cover90": 0.6961,
+        "width90": 132.482,
+        "below5": 0.1878,
+        "above95": 0.116,
+        "variogram": 3.6041,
+        "p_vs_independent": 0.0,
+        "p_vs_history": 0.3725
+      },
+      "paths": {
+        "pinball": 20.0781,
+        "cover50": 0.4309,
+        "width50": 70.8095,
+        "cover90": 0.8564,
+        "width90": 190.7086,
+        "below5": 0.0773,
+        "above95": 0.0663,
+        "variogram": 3.4282,
+        "p_vs_independent": 0.0,
+        "p_vs_history": 0.3767
+      },
+      "schaake": {
+        "pinball": 20.068,
+        "cover50": 0.4254,
+        "width50": 69.5631,
+        "cover90": 0.8453,
+        "width90": 187.3891,
+        "below5": 0.0773,
+        "above95": 0.0773,
+        "variogram": 3.427,
+        "p_vs_independent": 0.0,
+        "p_vs_history": 0.3511
+      },
+      "copula": {
+        "pinball": 20.0183,
+        "cover50": 0.4807,
+        "width50": 73.2655,
+        "cover90": 0.8453,
+        "width90": 189.0546,
+        "below5": 0.0663,
+        "above95": 0.0884,
+        "variogram": 3.5295,
+        "p_vs_independent": 0.0,
+        "p_vs_history": 0.2375
+      },
+      "history": {
+        "pinball": 20.3689,
+        "cover50": 0.4033,
+        "width50": 55.3908,
+        "cover90": 0.8177,
+        "width90": 175.0302,
+        "below5": 0.0884,
+        "above95": 0.0939,
+        "variogram": null,
+        "p_vs_independent": 0.0004,
+        "p_vs_history": null
+      }
+    },
+    "by_month": {
+      "2025-12": {
+        "profit": 30.441,
+        "width90": 92.49,
+        "cover50": 0.588,
+        "cover90": 0.824
+      },
+      "2026-01": {
+        "profit": 81.8,
+        "width90": 207.046,
+        "cover50": 0.645,
+        "cover90": 0.968
+      },
+      "2026-02": {
+        "profit": 95.779,
+        "width90": 199.09,
+        "cover50": 0.536,
+        "cover90": 0.857
+      },
+      "2026-03": {
+        "profit": 130.528,
+        "width90": 166.15,
+        "cover50": 0.433,
+        "cover90": 0.8
+      },
+      "2026-04": {
+        "profit": 144.98,
+        "width90": 180.883,
+        "cover50": 0.2,
+        "cover90": 0.667
+      },
+      "2026-05": {
+        "profit": 127.986,
+        "width90": 222.816,
+        "cover50": 0.516,
+        "cover90": 0.871
+      },
+      "2026-06": {
+        "profit": 141.867,
+        "width90": 238.238,
+        "cover50": 0.5,
+        "cover90": 1.0
+      }
+    },
+    "batteries": {
+      "1 MW / 2 MWh": {
+        "pinball": 20.0183,
+        "pinball_independent": 21.764,
+        "p": 0.0,
+        "cover50": 0.4807,
+        "cover90": 0.8453,
+        "cover90_independent": 0.558
+      },
+      "1 h battery (1 MWh)": {
+        "pinball": 10.9117,
+        "pinball_independent": 11.4019,
+        "p": 0.0002,
+        "cover50": 0.4696,
+        "cover90": 0.8453,
+        "cover90_independent": 0.674
+      },
+      "4 h battery (4 MWh)": {
+        "pinball": 33.7801,
+        "pinball_independent": 38.2521,
+        "p": 0.0,
+        "cover50": 0.4696,
+        "cover90": 0.8398,
+        "cover90_independent": 0.3978
+      },
+      "wear 30 EUR/MWh": {
+        "pinball": 16.5612,
+        "pinball_independent": 18.2008,
+        "p": 0.0,
+        "cover50": 0.4641,
+        "cover90": 0.8729,
+        "cover90_independent": 0.5635
+      }
+    }
+  },
+  "test": {
+    "days": 182,
+    "chosen": "copula",
+    "mean_profit": 130.3,
+    "mean_median_forecast": 141.83,
+    "methods": {
+      "independent": {
+        "pinball": 27.25,
+        "cover50": 0.2363,
+        "width50": 50.7407,
+        "cover90": 0.511,
+        "width90": 125.1458,
+        "below5": 0.2967,
+        "above95": 0.1923,
+        "variogram": 6.3061,
+        "p_vs_independent": null,
+        "p_vs_history": 0.0
+      },
+      "comonotone": {
+        "pinball": 26.4011,
+        "cover50": 0.2473,
+        "width50": 60.6138,
+        "cover90": 0.6374,
+        "width90": 177.0487,
+        "below5": 0.2692,
+        "above95": 0.0934,
+        "variogram": 5.2666,
+        "p_vs_independent": 0.0023,
+        "p_vs_history": 0.0006
+      },
+      "paths": {
+        "pinball": 24.77,
+        "cover50": 0.5,
+        "width50": 107.2027,
+        "cover90": 0.8352,
+        "width90": 272.7786,
+        "below5": 0.1099,
+        "above95": 0.0549,
+        "variogram": 4.9999,
+        "p_vs_independent": 0.0,
+        "p_vs_history": 0.2216
+      },
+      "schaake": {
+        "pinball": 24.7017,
+        "cover50": 0.4945,
+        "width50": 106.8343,
+        "cover90": 0.8407,
+        "width90": 270.6427,
+        "below5": 0.1044,
+        "above95": 0.0549,
+        "variogram": 4.9925,
+        "p_vs_independent": 0.0,
+        "p_vs_history": 0.2661
+      },
+      "copula": {
+        "pinball": 24.5462,
+        "cover50": 0.4945,
+        "width50": 107.7915,
+        "cover90": 0.8626,
+        "width90": 286.0476,
+        "below5": 0.0879,
+        "above95": 0.0495,
+        "variogram": 5.1359,
+        "p_vs_independent": 0.0,
+        "p_vs_history": 0.4258
+      },
+      "history": {
+        "pinball": 24.2171,
+        "cover50": 0.4396,
+        "width50": 84.9373,
+        "cover90": 0.8571,
+        "width90": 238.1523,
+        "below5": 0.0714,
+        "above95": 0.0714,
+        "variogram": null,
+        "p_vs_independent": 0.0,
+        "p_vs_history": null
+      }
+    },
+    "by_month": {
+      "2026-06": {
+        "profit": 131.481,
+        "width90": 228.522,
+        "cover50": 0.438,
+        "cover90": 1.0
+      },
+      "2026-07": {
+        "profit": 87.764,
+        "width90": 166.901,
+        "cover50": 0.581,
+        "cover90": 0.903
+      },
+      "2026-08": {
+        "profit": 122.665,
+        "width90": 221.461,
+        "cover50": 0.323,
+        "cover90": 0.677
+      },
+      "2026-09": {
+        "profit": 188.5,
+        "width90": 323.512,
+        "cover50": 0.533,
+        "cover90": 0.867
+      },
+      "2026-10": {
+        "profit": 119.754,
+        "width90": 291.034,
+        "cover50": 0.5,
+        "cover90": 0.8
+      },
+      "2026-11": {
+        "profit": 151.59,
+        "width90": 429.948,
+        "cover50": 0.567,
+        "cover90": 1.0
+      },
+      "2026-12": {
+        "profit": 92.304,
+        "width90": 359.302,
+        "cover50": 0.5,
+        "cover90": 0.857
+      }
+    },
+    "batteries": {
+      "1 MW / 2 MWh": {
+        "pinball": 24.5462,
+        "pinball_independent": 27.25,
+        "p": 0.0,
+        "cover50": 0.4945,
+        "cover90": 0.8626,
+        "cover90_independent": 0.511
+      },
+      "1 h battery (1 MWh)": {
+        "pinball": 12.984,
+        "pinball_independent": 13.896,
+        "p": 0.0,
+        "cover50": 0.4945,
+        "cover90": 0.8846,
+        "cover90_independent": 0.6593
+      },
+      "4 h battery (4 MWh)": {
+        "pinball": 42.993,
+        "pinball_independent": 49.0647,
+        "p": 0.0,
+        "cover50": 0.467,
+        "cover90": 0.8571,
+        "cover90_independent": 0.4286
+      },
+      "wear 30 EUR/MWh": {
+        "pinball": 21.6402,
+        "pinball_independent": 23.9166,
+        "p": 0.0,
+        "cover50": 0.5275,
+        "cover90": 0.8791,
+        "cover90_independent": 0.5769
+      }
+    }
+  },
+  "rules": {
+    "lower_pinball": true,
+    "coverage": true
+  }
+}

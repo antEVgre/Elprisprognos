@@ -181,6 +181,7 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
     if 1 in horizons:
         _try("spike risk", spike_risk, issue_day, data_dir, live_dir, now)
         _try("15-minute forecast", quarter_forecast, issue_day, data_dir, live_dir, now)
+        _try("battery profit", battery_forecast, issue_day, data_dir, live_dir, now)
         _try("shadow forecasts", shadow_forecast, issue_day, data_dir, live_dir, now)
     return new
 
@@ -259,13 +260,11 @@ def quarter_forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
     return store_day(new, live_dir / "quarters.parquet", day, now)
 
 
-def quarter_quantiles(issue_day: pd.Timestamp, live_dir: Path, m: pd.DataFrame, hourly: pd.DataFrame,
-                      quarters: pd.DataFrame, point: pd.Series) -> np.ndarray:
-    """Quantiles (96 x 19) around tomorrow's 15-minute forecast ``point`` (``quarter_bands.py``),
-    from the errors of the forecasts made for the ``WINDOW`` days up to the issue day: back-tested
-    ones in ``seed/quarter_points.parquet``, then those stored day by day. Days without a stored
-    forecast are skipped; with fewer than ``WINDOW - 30`` days the bands are left empty."""
-    from .quarter_bands import LIVE_METHOD, day_bands
+def quarter_history(issue_day: pd.Timestamp, live_dir: Path,
+                    quarters: pd.DataFrame) -> tuple[pd.DatetimeIndex, pd.DataFrame, pd.DataFrame]:
+    """(window, 15-minute forecasts, outcomes) for the ``WINDOW`` days up to the issue day: back-tested
+    forecasts in ``seed/quarter_points.parquet``, then those stored day by day. Days without a stored
+    forecast are skipped."""
     from .quarters import clock_change
     path = live_dir / "quarters.parquet"
     keys = ["delivery_day", "hour", "quarter"]
@@ -277,14 +276,49 @@ def quarter_quantiles(issue_day: pd.Timestamp, live_dir: Path, m: pd.DataFrame, 
     window = pd.date_range(end=issue_day, periods=WINDOW)
     days = past.index.intersection(window).intersection(quarters.index)
     days = days[~clock_change(days)]
-    if len(days) < WINDOW - 30:
-        warnings.warn(f"15-minute bands left out: only {len(days)} past forecasts stored")
+    return window, past.loc[days], quarters.loc[days]
+
+
+def quarter_quantiles(issue_day: pd.Timestamp, live_dir: Path, m: pd.DataFrame, hourly: pd.DataFrame,
+                      quarters: pd.DataFrame, point: pd.Series) -> np.ndarray:
+    """Quantiles (96 x 19) around tomorrow's 15-minute forecast ``point`` (``quarter_bands.py``),
+    from the errors of the forecasts made for the ``WINDOW`` days up to the issue day. With fewer
+    than ``WINDOW - 30`` stored forecasts the bands are left empty."""
+    from .quarter_bands import LIVE_METHOD, day_bands
+    window, past, actual = quarter_history(issue_day, live_dir, quarters)
+    if len(past) < WINDOW - 30:
+        warnings.warn(f"15-minute bands left out: only {len(past)} past forecasts stored")
         return np.full((96, len(QCOLS)), np.nan)
     return day_bands(LIVE_METHOD, m.reindex(window).to_numpy(), hourly.reindex(window).to_numpy(),
-                     quarters.loc[days].to_numpy().reshape(-1, 24, 4),
-                     past.loc[days].to_numpy().reshape(-1, 24, 4),
+                     actual.to_numpy().reshape(-1, 24, 4), past.to_numpy().reshape(-1, 24, 4),
                      hourly.loc[issue_day + pd.Timedelta(days=1)].to_numpy(dtype=float),
                      point.to_numpy().reshape(24, 4))
+
+
+def battery_forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
+                     now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """What a 1 MW / 2 MWh battery planned on tomorrow's 15-minute forecast may earn, from price
+    scenarios for the whole day (``scenarios.py``). One row per day in ``live/battery.parquet``: the
+    plan (96 volumes, MWh), its profit at the forecast prices and the profit quantiles. Same issue-time rules as the live store."""
+    from .battery import optimise
+    from .quarters import quarter_matrix
+    from .scenarios import LIVE_METHOD, day_scenarios, plan_profit, profit_quantiles
+    day = issue_day + pd.Timedelta(days=1)
+    fc = pd.read_parquet(live_dir / "quarters.parquet")
+    point = fc[fc.delivery_day == day].sort_values(["hour", "quarter"]).price.to_numpy(float)
+    if len(point) != 96:
+        raise RuntimeError(f"no 15-minute forecast stored for {day:%Y-%m-%d}")
+    quarters = quarter_matrix(pd.read_parquet(data_dir / "prices_SE3_raw.parquet").iloc[:, 0])
+    window, past, actual = quarter_history(issue_day, live_dir, quarters)
+    if len(past) < WINDOW - 30:
+        raise RuntimeError(f"only {len(past)} past 15-minute forecasts stored")
+    volumes = optimise(point, dt=0.25)
+    prices = day_scenarios(LIVE_METHOD, load_matrix("SE3", data_dir).reindex(window).to_numpy(),
+                           actual.to_numpy(), past.to_numpy(), point)
+    new = pd.DataFrame({"delivery_day": [day], "planned": float(plan_profit(volumes, point)),
+                        "volumes": [volumes.round(6).tolist()]})
+    new[QCOLS] = profit_quantiles(volumes, prices)
+    return store_day(new, live_dir / "battery.parquet", day, now)
 
 
 def store_day(new: pd.DataFrame, path: Path, day: pd.Timestamp,

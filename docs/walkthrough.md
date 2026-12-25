@@ -449,6 +449,19 @@ Banden på dashboarden gällde timmar. En enskild kvart är svårare att träffa
 
 **Att tänka på:** banden gäller en kvart i taget. De säger inget om hur kvartarna samvarierar, så de går inte att summera till ett osäkerhetsintervall för batteriets dagsvinst. Det kräver prisscenarier.
 
+### Hur säker är batteriets dagsvinst? Prisscenarier (`scenarios.py`)
+
+Ett **scenario** är en möjlig prisbana för hela dygnet. Räknar du planens vinst i 1 000 scenarier får du ett intervall för dagsvinsten. Frågan är hur kvartarna ska röra sig tillsammans. Prognosfel håller i sig: rangkorrelationen mellan fel en timme isär är 0,85, sex timmar isär 0,38.
+
+* **Oberoende kvartar är fel.** 90-procentsintervallet innehöll då bara 51 % av dagarna. Fel som varar i timmar jämnar inte ut sig över planens få block av laddning och urladdning.
+* **Att hela dygnet rör sig lika är också fel** (64 %). Då tar felen vid köp och försäljning nästan ut varandra. Batteriet lever på *skillnaden* mellan timmarna, så det är osäkerheten i skillnaden som räknas.
+* **Valet: en gausskopula.** En kopula skiljer på två frågor: hur osäker varje kvart är (de publicerade banden) och hur kvartarna hänger ihop (korrelationen mellan felen de senaste 182 dagarna). Med 96 kvartar och bara 182 dagar är korrelationsmatrisen brusig, så den krymps mot en enklare matris (Ledoit-Wolf).
+* **Resultat på testhalvåret:** intervallen innehöll 49 % och 86 % av dagarna, och pinball loss sjönk 9,9 % mot oberoende kvartar (p < 0,001).
+
+**En enklare metod gör samma jobb.** Lägg de senaste 182 dagarnas skillnad mellan verklig och planerad vinst på morgondagens planerade vinst. Det gav lika bra resultat (p = 0,43). Fördelen med scenarier är att samma scenarier fungerar för vilket batteri och vilken plan som helst.
+
+**Svagheter:** mitten av intervallet låg i snitt 11 EUR per dag för högt, och scenarierna kunde inte peka ut vilka dagar som skulle gå med förlust. Därför visas ingen förlustrisk på dashboarden.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.
