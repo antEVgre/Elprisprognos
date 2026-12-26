@@ -87,20 +87,24 @@ def build_models(area: str = "SE3", data_dir: Path | str = "data",
 
 
 MAX_HORIZON = 7
+RES_HORIZONS = (1,)    # horizons whose live model uses our wind/solar forecasts
 
 
 def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str = "data",
                          weather_variant: str | None = None,
                          reservoir: str | None = None,
-                         transmission: bool = False) -> tuple[pd.DataFrame, list[Model]]:
+                         transmission: bool = False,
+                         renewables: str | None = None) -> tuple[pd.DataFrame, list[Model]]:
     """LEAR + LightGBM issued ``horizon`` days ahead (direct strategy), plus benchmarks.
 
     Everything is aligned to what is known at 11:00 CET on the issue day D-h:
       * prices of SE3 and neighbours up to D-h (handled inside the models);
       * weather forecasts issued ``horizon + 1`` days before the valid time
-        (for h = 1 the same lead-2 forecasts as the day-ahead model; Open-Meteo
-        keeps runs back to 7 days, so h = 7 uses lead 7, i.e. the 00 UTC run of
-        the issue day, available a few hours before the forecast is made);
+        (for h = 1 the same lead-2 forecasts as the day-ahead model). Open-Meteo
+        keeps runs back to 7 days, so h = 7 has to use lead 7. In the archive
+        that means runs up to the evening of the issue day for the later hours of
+        D, a few hours after the forecast is made, so back-tested errors for
+        h = 7 are slightly optimistic. A live forecast gets the newest run there is;
       * the TSO load forecast only for h = 1 (it is published for D+1 only);
       * hydro reservoir levels as known on D-h, nuclear outages as announced
         before 11:00 on D-h;
@@ -115,6 +119,12 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     names get the suffix "_hydro". Default (None): the production choice,
     raw for day-ahead and hydro for h = 2..7 (``scripts/run_hydro_horizons.py``),
     without a suffix.
+
+    ``renewables`` = "none", "forecast" or "oracle": leave out our wind/solar forecasts
+    and German residual load, add them (``renewables.py``), or add the day-ahead
+    versions with the TSOs' own forecasts, which are not known in time (experiment only);
+    the last two give the names the suffix "_res" / "_res_oracle". Default (None): the production choice, "forecast"
+    for the horizons in ``RES_HORIZONS``, without a suffix.
 
     ``transmission`` adds the announced transmission capacity reductions around
     SE3 (``transmission.py``, as known at 11:00 on D-h) as four hourly inputs;
@@ -143,13 +153,17 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
     hourly = dict(weather)
     if h == 1:
         hourly.update(ent["hourly"])
-        # wind/solar forecasts and German residual load (scripts/run_res_experiment.py:
-        # test MAE 18.3 -> 17.4). Built from lead-2 weather; the German load forecast
-        # only exists for D+1, so day-ahead only.
+    explicit_res = renewables
+    if renewables is None:
+        renewables = "forecast" if h in RES_HORIZONS else "none"
+    if renewables != "none":
+        # wind/solar forecasts and German residual load (scripts/run_res_experiment.py for
+        # h = 1: test MAE 18.3 -> 17.4; scripts/run_res_horizons.py for h = 2..7)
         from .renewables import START as RES_START, build_res_features, download_entsoe_res
-        download_entsoe_res(RES_START, ahead, data_dir, tso=False)  # no-op once cached
+        oracle = renewables == "oracle"
+        download_entsoe_res(RES_START, ahead, data_dir, tso=oracle)  # no-op once cached
         res, _ = build_res_features(pd.date_range(WEATHER_START, end, freq="D"), data_dir,
-                                    weather=res_pts)
+                                    weather=res_pts, horizon=1 if oracle else h, oracle=oracle)
         hourly.update(res)
 
     days = calendar.index
@@ -181,7 +195,8 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
                        transmission_features(tx, tx_days, lead_days=h).items()})
 
     tag = (f"_{weather_variant}" if weather_variant else "") + \
-        ("_hydro" if explicit == "hydro" else "") + ("_tx" if transmission else "")
+        ("_hydro" if explicit == "hydro" else "") + ("_tx" if transmission else "") + \
+        {"forecast": "_res", "oracle": "_res_oracle"}.get(explicit_res, "")
     lear = LEAR(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,
                 name=f"lear_h{h}{tag}", horizon=h)
     gbm = GBM(728, daily_exog=daily, hourly_exog=hourly, price_exog=prices_full,

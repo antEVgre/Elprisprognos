@@ -25,6 +25,11 @@ generation.
 German residual load = TSO day-ahead load forecast (A65, published before gate
 closure, verified) minus our wind and solar forecast for DE-LU.
 
+Two to seven days ahead (``horizon`` = h, issued on D-h) three things change:
+the weather is the run issued >= h + 1 days before each hour, the mapping is
+fitted on output up to D-h-1, and the German load is our own forecast
+(``forecast_load``), because the TSO publishes one for D+1 only.
+
 The TSO forecasts (A69) are still downloaded, for two purposes only: to measure
 how good our generation forecasts are, and as a clearly labelled *oracle*
 experiment that shows how much better wind information would be worth. They
@@ -34,6 +39,7 @@ are never used in a model that is evaluated as a real forecast or run live.
 from __future__ import annotations
 
 import os
+import shutil
 import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +57,8 @@ START = "2024-01-01"
 WEATHER_START = "2024-03-08"  # first day of the lead-2 archive (as in weather.py)
 API = "https://previous-runs-api.open-meteo.com/v1/forecast"
 LEAD = 2
+MAX_LEAD = 7  # Open-Meteo keeps no older runs
+SEED_DIR = Path(__file__).resolve().parents[2] / "seed"
 
 # Points chosen where the fleets are (rough centres of installed capacity), not tuned.
 WIND_POINTS = {
@@ -179,18 +187,21 @@ def _points() -> list[tuple[str, str, float, float]]:
     return pts
 
 
-def _weather_chunk(start: str, end: str, variable: str, pts: list) -> pd.DataFrame:
+def _weather_chunk(start: str, end: str, variable: str, pts: list,
+                   leads: list[int]) -> dict[int, pd.DataFrame]:
+    """{lead: hours x points}. All leads in one request: the API counts up to ten variables
+    as one call, so seven leads cost no more of the daily allowance than one."""
     params = {
         "latitude": ",".join(str(p[2]) for p in pts),
         "longitude": ",".join(str(p[3]) for p in pts),
-        "hourly": f"{variable}_previous_day{LEAD}",
+        "hourly": ",".join(f"{variable}_previous_day{n}" for n in leads),
         "start_date": start, "end_date": end, "timezone": "GMT", "wind_speed_unit": "ms",
     }
     for attempt in range(6):
         try:
             r = requests.get(API, params=params, timeout=180)
-            if r.status_code not in (429, 502, 503, 504):
-                break
+            if r.status_code not in (429, 502, 503, 504) or "Daily" in r.text[:200]:
+                break       # done, or no calls left today: waiting a minute does not help
         except requests.exceptions.RequestException:
             if attempt == 5:
                 raise
@@ -198,40 +209,66 @@ def _weather_chunk(start: str, end: str, variable: str, pts: list) -> pd.DataFra
     r.raise_for_status()
     payload = r.json()
     payload = payload if isinstance(payload, list) else [payload]
-    cols = {}
-    for p, loc in zip(pts, payload):
-        h = loc["hourly"]
-        cols[p[0]] = pd.Series(h[f"{variable}_previous_day{LEAD}"],
-                               index=pd.to_datetime(h["time"]).tz_localize("UTC"), dtype=float)
-    return pd.DataFrame(cols)
+    idx = pd.to_datetime(payload[0]["hourly"]["time"]).tz_localize("UTC")
+    return {n: pd.DataFrame({p[0]: pd.Series(loc["hourly"][f"{variable}_previous_day{n}"], index=idx, dtype=float)
+                             for p, loc in zip(pts, payload)}) for n in leads}
 
 
-def download_res_weather(start: str, end: str, chunk_days: int = 90) -> pd.DataFrame:
+def download_res_weather(start: str, end: str, leads: list[int], chunk_days: int = 90
+                         ) -> dict[int, pd.DataFrame]:
+    """{lead: hourly frame, one column per point} for [start, end]."""
     pts = _points()
     edges = list(pd.date_range(start, end, freq=f"{chunk_days}D")) + [pd.Timestamp(end) + pd.Timedelta(days=1)]
-    frames = []
+    parts = {n: [] for n in leads}
     for var in ("wind_speed_100m", "shortwave_radiation"):
         sub = [p for p in pts if p[1] == var]
-        frames.append(pd.concat([_weather_chunk(a.strftime("%Y-%m-%d"),
-                                                (b - pd.Timedelta(days=1)).strftime("%Y-%m-%d"), var, sub)
-                                 for a, b in zip(edges[:-1], edges[1:])]))
-    return pd.concat(frames, axis=1).sort_index()
+        chunks = [_weather_chunk(a.strftime("%Y-%m-%d"), (b - pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+                                 var, sub, leads) for a, b in zip(edges[:-1], edges[1:])]
+        for n in leads:
+            parts[n].append(pd.concat([c[n] for c in chunks]))
+    return {n: pd.concat(p, axis=1).sort_index() for n, p in parts.items()}
 
 
-def load_res_weather(end: str, data_dir: Path | str = "data", refresh: bool = False) -> pd.DataFrame:
-    path = Path(data_dir) / f"weather_res_lead{LEAD}.parquet"
+def _weather_path(data_dir: Path | str, lead: int) -> Path:
+    return Path(data_dir) / f"weather_res_lead{lead}.parquet"
+
+
+def ensure_res_seed(data_dir: Path | str = "data") -> None:
+    """Copy the committed lead 3-7 history into ``data_dir`` if it is not cached, so that a
+    fresh runner needs only the weeks since then."""
+    for lead in range(LEAD, MAX_LEAD + 1):
+        dst = _weather_path(data_dir, lead)
+        src = SEED_DIR / dst.name
+        if not dst.exists() and src.exists():
+            shutil.copy(src, dst)
+
+
+def load_res_weather(end: str, data_dir: Path | str = "data", refresh: bool = False,
+                     lead: int = LEAD) -> pd.DataFrame:
+    """Wind and radiation at every point, forecast ``lead`` days before each hour."""
+    path = _weather_path(data_dir, lead)
+    if not refresh:
+        ensure_res_seed(data_dir)
     if refresh or not path.exists():
-        download_res_weather(WEATHER_START, end).to_parquet(path)
+        missing = [n for n in range(LEAD, MAX_LEAD + 1)
+                   if n == lead or not _weather_path(data_dir, n).exists()]
+        for n, df in download_res_weather(WEATHER_START, end, missing).items():
+            df.to_parquet(_weather_path(data_dir, n))
     return pd.read_parquet(path)
 
 
 def update_res_weather(start: str, end: str, data_dir: Path | str = "data") -> None:
-    path = Path(data_dir) / f"weather_res_lead{LEAD}.parquet"
-    if not path.exists():
+    """Refresh [start, end] of every cached lead; starts earlier if a cache ends before ``start``."""
+    ensure_res_seed(data_dir)
+    old = {n: pd.read_parquet(_weather_path(data_dir, n)) for n in range(LEAD, MAX_LEAD + 1)
+           if _weather_path(data_dir, n).exists()}
+    if not old:
         return
-    new = download_res_weather(start, end).dropna(how="all")
-    old = pd.read_parquet(path)
-    pd.concat([old[~old.index.isin(new.index)], new]).sort_index().to_parquet(path)
+    first = min([pd.Timestamp(start), *(df.index.max().tz_localize(None).normalize() for df in old.values())])
+    new = download_res_weather(first.strftime("%Y-%m-%d"), end, list(old))
+    for n, df in new.items():
+        df = df.dropna(how="all")
+        pd.concat([old[n][~old[n].index.isin(df.index)], df]).sort_index().to_parquet(_weather_path(data_dir, n))
 
 
 # --------------------------------------------------------------------------- #
@@ -264,11 +301,12 @@ def _design(weather: pd.DataFrame, area: str, tech: str) -> pd.DataFrame:
 
 
 def forecast_generation(weather: pd.DataFrame, actual: pd.Series, area: str, tech: str,
-                        days: pd.DatetimeIndex) -> pd.Series:
+                        days: pd.DatetimeIndex, horizon: int = 1) -> pd.Series:
     """Hourly MW forecast (UTC index) for the local delivery days ``days``.
 
-    For each block of ``REFIT_DAYS`` delivery days the weights are fitted on
-    hours of local days <= first day of the block - 2 (point-in-time).
+    For each block of ``REFIT_DAYS`` delivery days the weights are fitted on hours of
+    local days <= first day of the block - ``horizon`` - 1 (point-in-time: output on the
+    issue day itself is not complete).
 
     If the source has stopped reporting, so that the window holds too little output, the last
     ``WINDOW_DAYS`` days that do have output are used: an older mapping rather than none
@@ -282,7 +320,7 @@ def forecast_generation(weather: pd.DataFrame, actual: pd.Series, area: str, tec
     days = pd.DatetimeIndex(sorted(days))
     for i in range(0, len(days), REFIT_DAYS):
         block = days[i:i + REFIT_DAYS]
-        last_known = block[0] - pd.Timedelta(days=2)
+        last_known = block[0] - pd.Timedelta(days=horizon + 1)
         first = last_known - pd.Timedelta(days=WINDOW_DAYS[tech] - 1)
         known = (local_day <= last_known) & y.notna().to_numpy()
         tr = (local_day >= first) & known
@@ -301,9 +339,42 @@ def _actual(data_dir: Path, kind: str, area: str, tech: str) -> pd.Series:
     return df[tech].dropna()
 
 
+LOAD_WEEKS = 4       # similar days averaged
+LOAD_HISTORY = 70    # days that the day-type levels are estimated on
+
+
+def forecast_load(known: pd.DataFrame, days: pd.DatetimeIndex, horizon: int) -> pd.DataFrame:
+    """German load (day x hour, MW) for ``days``, issued ``horizon`` days ahead.
+
+    ``known`` holds the TSO's day-ahead load forecasts; those up to D-h are used, all
+    published by the day before the issue day. The forecast is the mean profile of the last
+    ``LOAD_WEEKS`` days of the same type (weekday; public holidays count as Sundays), after
+    adjusting each for how high load was that week and scaling to the last seven days.
+    Chosen among six such rules on April 2024 - 14 December 2025, before the test year:
+    MAE 1.1-1.3 GW against the TSO forecast (2 % of mean load), 1.7 GW for "same as last week"."""
+    import holidays
+    known = known.dropna()
+    off = {pd.Timestamp(d) for d in holidays.Germany(years=range(known.index.min().year, days.max().year + 1))}
+    day_type = lambda idx: np.array([6 if d in off else d.dayofweek for d in idx])  # noqa: E731
+    known_type, out = day_type(known.index), []
+    for day, kind in zip(days, day_type(days)):
+        end = known.index.searchsorted(day - pd.Timedelta(days=horizon), side="right")
+        past, types = known.iloc[max(end - LOAD_HISTORY, 0):end], known_type[max(end - LOAD_HISTORY, 0):end]
+        same = types == kind
+        if not same.any():
+            out.append(np.full(24, np.nan))
+            continue
+        mean = past.mean(axis=1)
+        ratio = mean / mean.groupby(types).transform("mean")      # 1 = normal for its day type
+        level = ratio.rolling(7, min_periods=1).mean()
+        profile = past[same].div(level[same], axis=0).iloc[-LOAD_WEEKS:].mean()
+        out.append(profile.to_numpy() * level.iloc[-1])
+    return pd.DataFrame(out, index=days, columns=known.columns)
+
+
 def build_res_features(days: pd.DatetimeIndex, data_dir: Path | str = "data",
-                       oracle: bool = False, weather: pd.DataFrame | None = None
-                       ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+                       oracle: bool = False, weather: pd.DataFrame | None = None,
+                       horizon: int = 1) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """Hourly (day x hour) features for delivery days ``days``.
 
     Returns ({name: matrix}, hourly MW frame used for diagnostics). Features:
@@ -313,14 +384,16 @@ def build_res_features(days: pd.DatetimeIndex, data_dir: Path | str = "data",
     e.g. the 00 UTC run of D-1 from ``weather_runs.py``.
     With ``oracle=True`` the TSO forecasts (A69, published *after* gate closure)
     replace ours: an upper bound on the value of better wind information, never
-    a real forecast."""
+    a real forecast.
+    ``horizon`` > 1: see the module docstring."""
     data_dir = Path(data_dir)
-    if weather is None:  # default: lead-2 runs from the Previous Runs API
-        weather = load_res_weather(str(days.max().date()), data_dir)
+    if weather is None:  # default: runs issued >= horizon + 1 days ahead (Previous Runs API)
+        weather = load_res_weather(str(days.max().date()), data_dir, lead=min(horizon + 1, MAX_LEAD))
     gen = {}
     for area in AREAS:
         for tech in TECHS:
-            s = forecast_generation(weather, _actual(data_dir, "gen", area, tech), area, tech, days)
+            s = forecast_generation(weather, _actual(data_dir, "gen", area, tech), area, tech, days,
+                                    horizon)
             if oracle:  # TSO forecast; its few missing hours are filled with ours
                 tso = _actual(data_dir, "tso_fc", area, tech).resample("1h").mean()
                 s = tso.interpolate(limit=3).reindex(s.index).fillna(s) if len(s) else s
@@ -335,10 +408,15 @@ def build_res_features(days: pd.DatetimeIndex, data_dir: Path | str = "data",
     load = load.reindex(pd.date_range(load.index.min(), end, freq="h", inclusive="left"))
     for _ in range(4):
         load = load.fillna(load.shift(168))
-    resl = load - gen["wind_DE_LU"] - gen["solar_DE_LU"]
+    vre_de = gen["wind_DE_LU"] + gen["solar_DE_LU"]
+    if horizon == 1:
+        res_load = to_daily_matrix((load - vre_de).dropna()).reindex(days)
+    else:   # the TSO's load forecast exists for D+1 only
+        own = forecast_load(to_daily_matrix(load.dropna()), days, horizon)
+        res_load = own - to_daily_matrix(vre_de.dropna()).reindex(days)
     cols = [c for c in gen if not c.endswith("DE_LU")]
     south = gen[cols].sum(axis=1, min_count=len(cols))
-    feats = {"res_load_DE": to_daily_matrix(resl.dropna()).reindex(days),
+    feats = {"res_load_DE": res_load,
              "vre_nordic_south": to_daily_matrix(south.dropna()).reindex(days)}
     gen["load_DE_LU"] = load
     return feats, gen
