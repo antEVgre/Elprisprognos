@@ -27,7 +27,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from elprisprognos.data import load_matrix  # noqa: E402
 from elprisprognos.live import TZ, scorecard  # noqa: E402
-from elprisprognos.live_eval import (MIN_DAYS_DM, SHADOW_MIN_DAYS, battery_board, shadow_board,  # noqa: E402
+from elprisprognos.fcr_forecast import load_market  # noqa: E402
+from elprisprognos.live_eval import (MIN_DAYS_DM, SHADOW_MIN_DAYS, battery_board, fcr_board, shadow_board,  # noqa: E402
                                      quarter_board, spike_board, update_scores)
 from elprisprognos.quarters import quarter_matrix  # noqa: E402
 from elprisprognos.scenarios import plan_profit  # noqa: E402
@@ -444,6 +445,30 @@ def build(root: Path = ROOT) -> Path:
     else:
         battery_live = "No settled live day yet."
 
+    # ---- the frequency reserve FCR-D: first auction known, second forecast
+    fcr_html, path = "", root / "live" / "fcr.parquet"
+    fcr = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=["delivery_day"])
+    fcr = fcr[fcr.delivery_day == last_day]
+    if len(fcr) == 24:
+        cols = ["early_up", "late_up", "early_down", "late_down"]
+        blocks = fcr.groupby(fcr.hour // 4)[cols].mean()
+        cells = "".join(f"<tr><td>{4 * i:02d}–{4 * i + 4:02d}</td>" + "".join(f"<td>{v:.1f}</td>" for v in r) + "</tr>"
+                        for i, r in zip(blocks.index, blocks.to_numpy()))
+        fcr_html = (
+            '<h3>What the frequency reserve FCR-D pays</h3><p>A battery can also be paid for standing ready to steady the grid '
+            'after a large disturbance. The reserve is bought in two auctions the day before: the first closes at 00:30 and its '
+            'prices are known, the second closes at 18:00 and is forecast here.</p>'
+            '<div class="scroll"><table><tr><th>Hours</th><th>Up, 1st auction</th><th>Up, 2nd (forecast)</th>'
+            f'<th>Down, 1st auction</th><th>Down, 2nd (forecast)</th></tr>{cells}</table></div>'
+            '<p class="note">€ per MW and hour, average per four hours. Up = deliver power when the frequency drops, down = absorb it '
+            'when the frequency rises. Sudden price spikes in the second auction are mostly missed.</p>')
+    fcr_live = "No settled live day yet."
+    if (root / "data" / "fcr_market.parquet").exists():
+        fb = fcr_board(root / "live", load_market(root / "data"))
+        if fb:
+            fcr_live = (f"Live so far: {fb['days']} day{'s' if fb['days'] != 1 else ''}, MAE {fb['mae']:.1f} against "
+                        f"{fb['last_day']:.1f} for the day before's prices and {fb['first_auction']:.1f} for the first auction's.")
+
     # ---- the coming week: every horizon from the latest issue day
     issue_day = last_day - pd.Timedelta(days=1)
     week = d_all[d_all.delivery_day - pd.to_timedelta(d_all.horizon, unit="D") == issue_day] \
@@ -651,6 +676,7 @@ days. The auction result is published around 13:00, and every forecast is then s
 (€/MWh); divide by 10 for euro cent per kWh.</p>
 {quarter_html}
 {battery_html}
+{fcr_html}
 {risk_html}
 
 <h2>The coming week</h2>
@@ -749,6 +775,13 @@ Gaussian copula estimated on the forecast errors of the last 182 days decides ho
 independent, the 90 % range would have held 51 %. A simpler range built on how far past plans ended from their expected profit does as well
 (pinball loss 24.2 against 24.5 €, p = 0.43); scenarios are used because they work for any battery and plan.
 The middle of the range was on average 11 € a day too high. {battery_live}</p></details>
+
+<details><summary>FCR-D price model</summary>
+<p class="note">A ridge regression on recent prices and volumes in both auctions, the first auction's result for the day and
+recent day-ahead prices, re-estimated weekly in the backtest and daily here. Backtest ({TEST_LABEL}): a 1 MW / 2 MWh battery trading both markets earned
+19 % more with this forecast, updated at each auction, and price limits on its first-auction bids than when it planned on
+the day before's prices (p = 0.005). More than half of that gain came from three days with price spikes. The page shows
+only the morning update for the second auction. {fcr_live}</p></details>
 
 <details><summary>Method</summary>
 <p class="note">Mean of LEAR (a regularised linear model on many lagged prices) and LightGBM (gradient-boosted

@@ -1,6 +1,6 @@
 # Battery value and 15-minute prices
 
-What the forecast is worth to a battery, how the price is forecast per 15 minutes, how uncertain the profit is, and what changes when the battery can also sell the reserve FCR-D.
+What the forecast is worth to a battery, how the price is forecast per 15 minutes, how uncertain the profit is, and what changes when the battery can also sell the reserve FCR-D, with a forecast of that price too.
 In short: planning on the forecast captures 84 % of the profit possible with perfect foresight, against 77 % for the best simple
 rule. Forecasting the shape within each hour adds 5.5 %.
 ## What the forecast is worth: a battery trading on it
@@ -228,7 +228,7 @@ view at 00:30 (7-day mean; our two-day-ahead forecast was no better) and two dec
   One reason is structural: the first auction closes before the forecast exists, so both plans sell the same volumes there. The
   forecast only improves the trades that still fit. In six of the seven variants below its gain is significant, but the largest, for a 4 h battery, is 33 kSEK.
 * **The FCR-D price is the bigger unknown.** Knowing it in advance would add 459 kSEK, against 95 kSEK for the day-ahead price. Much of this sits in rare
-  spikes in the second auction (median price 1 EUR, maximum in the hundreds), so little of it may be predictable. A forecast of FCR-D prices is still the natural next step.
+  spikes in the second auction (median price 1 EUR, maximum in the hundreds), so little of it may be predictable. The [next section](#forecasting-the-fcr-d-price-19--profit) tries.
 * **FCR-D income is falling.** FCR-D alone fell from 1,015 to 600 kSEK between the two years, and in Q4 2026 day-ahead
   trading alone earned more.
 
@@ -250,3 +250,60 @@ row "Trades never free room" removes that.
   about 150 MW per product. Bids carry no price limits. Activation is an average cost (0.3 % of the volume, derived from the cycle counts in a
   [Chalmers thesis](https://research.chalmers.se/publication/551968/file/551968_Fulltext.pdf)), so its effect on the energy left in the battery is not simulated. Prequalification, penalties, aggregator
   fees, grid fees, investment, mFRR and FCR-N are left out. Monthly average FCR-D prices for both years were seen during data checks, before the rules were fixed.
+
+## Forecasting the FCR-D price: +19 % profit
+
+The section above planned on yesterday's FCR-D prices and never updated them. Two changes ([`fcr_forecast.py`](../src/elprisprognos/fcr_forecast.py),
+[`scripts/run_fcr_forecast.py`](../scripts/run_fcr_forecast.py)):
+
+**1. A forecast that is updated as the auctions close.** At 00:30 it uses prices and volumes up to D-1. At 12:00 it adds the first
+auction's result for D, at 18:00 the day-ahead prices for D. The model is a ridge regression on the logarithm of the price,
+re-estimated weekly on the last year. The logarithm keeps rare spikes from steering the fit but gives a forecast close to the *median*. Profit depends
+on the *mean*, which is higher because prices have a long upper tail, so the forecast is scaled up by the ratio of actual to
+forecast prices over the last 182 days (actual prices capped at 50 EUR in that ratio).
+
+**2. Bids with a price limit.** The same megawatt can be sold in the first auction or kept for the second. A bid in the first auction therefore
+asks at least what the second is expected to pay for that hour. If the first clears lower, the bid is not accepted and the capacity is planned again. Bids to Svenska kraftnät carry
+their own price ([implementation guide](https://www.svk.se/siteassets/aktorsportalen/dokument-for-aktorer/dokument-for-reserver/implementationsguide_fcr_sv_2025.pdf)).
+
+**Fixed before the test year:** the model (highest validation profit of eight views of the price, each with and without limits) and two decision rules, both of which had to hold for
+the forecast to go live. Same battery and day-ahead forecasts as above.
+
+| Test year | Error, 2nd auction up / down¹ | Profit, kSEK per MW | Share of the gap to known FCR-D prices |
+|---|---|---|---|
+| Yesterday's prices (the plan above) | 3.3 / 2.0 | 805 | 0 % |
+| Yesterday's prices, with limits | 3.3 / 2.0 | 884 | 17 % |
+| Yesterday's, then the first auction's prices | 3.8 / 2.2 | 824 | 4 % |
+| Forecast, no limits | 3.0 / 1.9 | 859 | 12 % |
+| **Forecast with limits (chosen)** | **3.0 / 1.9** | **958** | **33 %** |
+| *FCR-D prices known in advance* | 0 | 1,263 | 100 % |
+
+¹ Mean absolute error at 18:00 (12:00 for the third row), EUR per MW and hour, prices capped at 50 EUR.
+
+![FCR-D forecast](../reports/fcr_forecast.png)
+
+* **Rule 1 passes: the forecast pays.** 153 kSEK more per MW and year than planning on yesterday's prices (+19 %, p = 0.005; validation +8 %, p = 0.03).
+* **Rule 2 passes: the model is needed.** 133 kSEK more than the best rule without a model (p = 0.015). That gap did not exist on validation (+5 kSEK, p = 0.93), so
+  this result rests on the test year alone.
+* **A few days make most of the money.** Three days with spikes (18 June, 4 August, 11 June 2026) gave 56 % of the gain. Everyday trading gains too: without those
+  days the gain is 68 kSEK, and with all prices capped at 50 EUR it is 77 kSEK (both p < 0.001; validation, capped: 86 kSEK, p < 0.001).
+* **Forecast and limits work together.** Limits on yesterday's prices give 79 kSEK, the forecast without limits 54, both 153. The limit is only as good as
+  the price expected in the second auction. On validation, limits on yesterday's prices gained nothing (−13 kSEK, p = 0.55). Against that variant the chosen one earns 73 kSEK more on
+  the test year (p = 0.001); this comparison was made afterwards.
+* **Lower error was not enough.** On validation the forecast cut the error of the second auction by 31–43 % and still, without limits, earned *less* than yesterday's prices until it was
+  scaled from median to mean: it sold everything early and missed the spikes.
+* **LightGBM is no better.** It was marginally ahead on the test year (967 kSEK) and behind on validation.
+* **Two thirds of the gap remains**, mostly spikes that nothing in these inputs announces.
+
+| Test year, EUR per MW and year | Yesterday's prices | Yesterday, then first auction | Forecast with limits | Gain, rule 1 (p) | Gain, rule 2 (p) |
+|---|---|---|---|---|---|
+| Main case | 73,149 | 74,953 | 87,068 | 13,919 (0.005) | 12,115 (0.015) |
+| FCR-D prices paid up to 50 EUR | 69,109 | 69,833 | 76,090 | 6,981 (< 0.001) | 6,257 (< 0.001) |
+| 1 h battery | 58,021 | 59,475 | 71,948 | 13,927 (0.007) | 12,473 (0.019) |
+| 4 h battery | 94,874 | 96,909 | 107,198 | 12,323 (< 0.001) | 10,288 (0.007) |
+
+**Live:** the morning run publishes the first auction's prices for tomorrow and the forecast for the second ([`live/fcr.parquet`](live.md)). The forecast for the *first* auction,
+and with it the price limits, would need a run in the evening between the two auctions, and is not live.
+
+* **Limits.** As in the section above: every bid at or below the clearing price is accepted in full, 1 MW does not move the price, and penalties and fees are left out. Outages at large
+  producers and hydro conditions are not among the inputs. The quarterly FCR-D income of the test year was known before the rules were fixed, but no forecast had been run on it.

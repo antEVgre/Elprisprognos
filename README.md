@@ -33,6 +33,7 @@ The average price in the test year was 81 EUR/MWh. The 90 % uncertainty interval
   needs to know which hours are cheap, not the exact price.
 * **A reserve market changes what the forecast is worth.** A battery that also sells the frequency reserve FCR-D earned 34 % more than
   with FCR-D alone, but the price forecast added almost nothing there: the first reserve auction closes before the forecast is made.
+  A separate forecast of the *reserve* price, used to set price limits on the bids, raised the profit by 19 %, though three days with price spikes gave more than half of that.
 
 More in [What drives the SE3 price](docs/what-drives-se3-prices.md).
 

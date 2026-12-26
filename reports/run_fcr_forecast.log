@@ -1,0 +1,76 @@
+
+== validation ==
+                                    mae                               mae_cap                              bias_cap                           
+                             early down early up late down late up early down early up late down late up early down early up late down late up
+LightGBM                           2.38     2.60      7.20    4.79       2.37     2.45      2.94    3.84      -0.69    -0.76     -1.33   -1.24
+LightGBM, mean price               2.54     2.71      7.70    5.01       2.53     2.55      3.41    4.06      -0.02    -0.10     -0.27   -0.48
+last day                           2.94     3.20     12.68    6.68       2.92     2.89      4.22    4.93       0.00     0.00      0.01    0.00
+last day, then first auction       2.94     3.20      8.48    5.77       2.92     2.89      4.22    4.67       0.00     0.00      1.00    0.23
+ridge                              2.40     2.54      7.20    4.60       2.40     2.39      2.95    3.65      -0.50    -0.66     -1.40   -1.65
+ridge + LightGBM                   2.34     2.52      7.11    4.61       2.34     2.37      2.86    3.66      -0.63    -0.74     -1.43   -1.51
+ridge + LightGBM, mean price       2.51     2.64      7.63    4.88       2.51     2.48      3.37    3.93       0.07    -0.07     -0.27   -0.45
+ridge, mean price                  2.57     2.66      7.65    4.91       2.57     2.51      3.40    3.96       0.16    -0.05     -0.32   -0.40
+                                           profit  day_ahead  fcr_early   fcr_late  better_days  worse_days  share_of_gap
+last day                               106010.403  22513.897  48195.436  35301.070        0.000       0.000         0.000
+last day + limits                      104869.952  22918.836  53653.587  28297.528        0.551       0.345        -0.017
+last day, then first auction           113795.793  23053.287  48195.436  42547.070        0.474       0.416         0.116
+last day, then first auction + limits  112819.596  23798.016  53653.587  35367.992        0.616       0.348         0.101
+ridge                                  102995.578  25100.145  61873.019  16022.414        0.677       0.321        -0.045
+ridge + limits                         109539.403  26342.907  61860.756  21335.740        0.715       0.285         0.052
+ridge, mean price                      107331.771  23882.101  51989.962  31459.708        0.666       0.334         0.020
+ridge, mean price + limits             114229.582  25526.453  51894.301  36808.828        0.671       0.329         0.122
+LightGBM                               103384.261  24999.831  57376.381  21008.049        0.616       0.384        -0.039
+LightGBM + limits                      108782.546  25612.038  60976.166  22194.342        0.688       0.312         0.041
+LightGBM, mean price                   105646.252  24121.097  49970.944  31554.212        0.567       0.433        -0.005
+LightGBM, mean price + limits          111464.871  25027.577  52927.884  33509.409        0.636       0.364         0.081
+ridge + LightGBM                       103324.002  25115.426  61190.092  17018.484        0.677       0.323        -0.040
+ridge + LightGBM + limits              109461.995  26077.422  62335.972  21048.601        0.712       0.288         0.051
+ridge + LightGBM, mean price           107229.232  23873.747  52574.607  30780.877        0.597       0.403         0.018
+ridge + LightGBM, mean price + limits  113174.953  25127.701  52898.234  35149.018        0.663       0.337         0.106
+FCR-D prices known                     173390.798  22608.591  55582.982  95199.225        0.959       0.038         1.000
+main case {'last day': 106010, 'last day, then first auction': 113796, 'ridge, mean price + limits': 114230} [(8219, 0.0341), (434, 0.934), (7785, 0.1563)]
+prices paid up to 50 EUR {'last day': 96881, 'last day, then first auction': 99121, 'ridge, mean price + limits': 104689} [(7808, 0.0), (5568, 0.0004), (2240, 0.0007)]
+five best and worst days against last day: {Timestamp('2025-03-09 00:00:00'): 533.0, Timestamp('2025-12-05 00:00:00'): 565.0, Timestamp('2025-04-24 00:00:00'): 866.0, Timestamp('2025-05-20 00:00:00'): 1030.0, Timestamp('2025-09-11 00:00:00'): 2582.0} {Timestamp('2025-04-27 00:00:00'): -1899.0, Timestamp('2025-01-10 00:00:00'): -702.0, Timestamp('2025-03-24 00:00:00'): -685.0, Timestamp('2025-11-07 00:00:00'): -322.0, Timestamp('2025-02-13 00:00:00'): -309.0}
+                              2024Q4   2025Q1   2025Q2   2025Q3   2025Q4
+last day                      2555.0  24989.0  30929.0  25983.0  21554.0
+last day, then first auction  2582.0  25627.0  36572.0  26840.0  22174.0
+ridge, mean price + limits    2937.0  26120.0  32366.0  30273.0  22533.0
+
+== test ==
+                                    mae                               mae_cap                              bias_cap                           
+                             early down early up late down late up early down early up late down late up early down early up late down late up
+LightGBM                           1.31     2.63      2.10    4.14       1.31     2.11      1.48    2.42      -0.26    -0.48     -0.51   -0.79
+LightGBM, mean price               1.37     2.78      2.49    4.63       1.37     2.25      1.87    2.91      -0.03     0.02      0.15    0.13
+last day                           1.62     3.70      3.27    6.26       1.62     2.65      2.04    3.32      -0.01    -0.01     -0.02   -0.06
+last day, then first auction       1.62     3.70      2.83    6.02       1.62     2.65      2.21    3.78      -0.01    -0.01      0.45    0.95
+ridge                              1.31     2.57      2.11    4.19       1.31     2.05      1.50    2.48      -0.32    -0.52     -0.60   -0.75
+ridge + LightGBM                   1.29     2.55      2.06    4.10       1.29     2.03      1.45    2.39      -0.30    -0.53     -0.58   -0.81
+ridge + LightGBM, mean price       1.34     2.68      2.46    4.63       1.34     2.15      1.84    2.92      -0.06    -0.00      0.15    0.18
+ridge, mean price                  1.34     2.69      2.50    4.74       1.34     2.16      1.89    3.02      -0.09    -0.02      0.14    0.23
+                                           profit  day_ahead  fcr_early   fcr_late  better_days  worse_days  share_of_gap
+last day                                73149.007  28733.818  28613.786  15801.404        0.000       0.000         0.000
+last day + limits                       80401.579  28766.341  36679.947  14955.291        0.562       0.318         0.174
+last day, then first auction            74953.400  28426.542  28613.786  17913.072        0.395       0.408         0.043
+last day, then first auction + limits   81148.395  28757.041  36679.947  15711.407        0.553       0.389         0.192
+ridge                                   76582.380  29917.939  36022.122  10642.320        0.625       0.375         0.082
+ridge + limits                          83903.181  30689.682  36738.428  16475.071        0.685       0.312         0.258
+ridge, mean price                       78064.694  29401.893  28738.595  19924.205        0.584       0.414         0.118
+ridge, mean price + limits              87068.110  29905.149  32406.366  24756.595        0.625       0.375         0.334
+LightGBM                                76885.555  29855.382  34380.004  12650.170        0.556       0.438         0.090
+LightGBM + limits                       85374.298  30338.810  36437.908  18597.579        0.638       0.356         0.293
+LightGBM, mean price                    78248.451  29055.039  29227.317  19966.095        0.532       0.466         0.122
+LightGBM, mean price + limits           87889.755  30028.266  32393.370  25468.119        0.627       0.370         0.353
+ridge + LightGBM                        75823.117  30051.341  35493.315  10278.462        0.575       0.416         0.064
+ridge + LightGBM + limits               85235.465  30509.298  36925.376  17800.791        0.668       0.323         0.290
+ridge + LightGBM, mean price            77684.993  29253.728  29623.484  18807.781        0.597       0.400         0.109
+ridge + LightGBM, mean price + limits   87603.654  30073.291  32537.759  24992.604        0.644       0.353         0.347
+FCR-D prices known                     114854.915  27999.461  40153.057  46702.397        0.885       0.115         1.000
+main case {'last day': 73149, 'last day, then first auction': 74953, 'ridge, mean price + limits': 87068} [(13919, 0.0048), (12115, 0.0146), (1804, 0.0535)]
+prices paid up to 50 EUR {'last day': 69109, 'last day, then first auction': 69833, 'ridge, mean price + limits': 76090} [(6981, 0.0), (6257, 0.0), (724, 0.146)]
+1 h battery (1 MWh) {'last day': 58021, 'last day, then first auction': 59475, 'ridge, mean price + limits': 71948} [(13927, 0.0073), (12473, 0.0194), (1454, 0.0974)]
+4 h battery (4 MWh) {'last day': 94874, 'last day, then first auction': 96909, 'ridge, mean price + limits': 107198} [(12323, 0.0009), (10288, 0.0068), (2035, 0.0338)]
+five best and worst days against last day: {Timestamp('2026-07-04 00:00:00'): 494.0, Timestamp('2026-02-20 00:00:00'): 784.0, Timestamp('2026-06-11 00:00:00'): 1666.0, Timestamp('2026-06-18 00:00:00'): 2847.0, Timestamp('2026-08-04 00:00:00'): 3236.0} {Timestamp('2026-01-26 00:00:00'): -209.0, Timestamp('2026-11-19 00:00:00'): -156.0, Timestamp('2026-11-11 00:00:00'): -138.0, Timestamp('2026-06-01 00:00:00'): -116.0, Timestamp('2026-02-24 00:00:00'): -115.0}
+                              2025Q4   2026Q1   2026Q2   2026Q3   2026Q4
+last day                      2061.0  20075.0  19155.0  18836.0  13023.0
+last day, then first auction  2070.0  20789.0  19953.0  18600.0  13541.0
+ridge, mean price + limits    2009.0  22745.0  24969.0  23516.0  13829.0

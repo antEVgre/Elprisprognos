@@ -134,8 +134,8 @@ def plan(spot: np.ndarray, fcr: np.ndarray, b: Battery = Battery(), r: Reserve =
     other = -1 if r.netting else 1              # does a trade the other way free power or use it?
     rows.append(([other * eye, eye, *both(1, r.recovery)], -np.inf, b.power + slack))
     rows.append(([eye, other * eye, *both(r.recovery, 1)], -np.inf, b.power + slack))
-    rows.append(([nil, nil, *up(1)], -np.inf, b.power))         # never more than rated power
-    rows.append(([nil, nil, *down(1)], -np.inf, b.power))
+    rows.append(([nil, nil, *up(1)], -np.inf, b.power + slack))         # never more than rated power
+    rows.append(([nil, nil, *down(1)], -np.inf, b.power + slack))
     for soc in (start, end):
         rows.append(([eta * soc, -soc / eta, *up(-r.endurance / eta)], -soc0 - slack, np.inf))
         rows.append(([eta * soc, -soc / eta, *down(r.endurance * eta)], -np.inf, b.energy - soc0 + slack))
@@ -173,32 +173,55 @@ def settle(trade: np.ndarray, volumes: np.ndarray, spot: np.ndarray, fcr: np.nda
 
 def run_day(night: np.ndarray, noon: np.ndarray, fcr_expected: np.ndarray, spot: np.ndarray,
             fcr: np.ndarray, strategy: str, soc0: float, b: Battery = Battery(),
-            r: Reserve = Reserve()) -> dict:
+            r: Reserve = Reserve(), fcr_noon: np.ndarray | None = None,
+            fcr_evening: np.ndarray | None = None, limits: bool = False) -> dict:
     """One delivery day through the three gate closures, settled at actual prices.
 
-    ``night`` and ``noon`` are the day-ahead forecasts available at 00:30 and 12:00 on D-1."""
+    ``night`` and ``noon`` are the day-ahead forecasts available at 00:30 and 12:00 on D-1.
+    ``fcr_expected`` is the view of FCR-D prices at 00:30; ``fcr_noon`` and ``fcr_evening`` are
+    updated views for the two later closures (default: unchanged).
+
+    ``limits``: bids in the first auction carry a price limit, the price expected for the same hour
+    in the second. An hour that clears below it is not sold, and its capacity is planned again."""
+    fcr_noon = fcr_expected if fcr_noon is None else fcr_noon
+    fcr_evening = fcr_noon if fcr_evening is None else fcr_evening
     if strategy == "day-ahead":
         trade, _ = plan(noon, fcr_expected, b, r, soc0, sell_fcr=False)
         return settle(trade, np.zeros((4, len(spot))), spot, fcr, b, r)
     idle = np.zeros(len(spot)) if strategy == "fcr" else None
-    _, v = plan(night, fcr_expected, b, r, soc0, trade=idle)                        # 00:30
+    if limits:      # offer wherever either auction pays; the limit decides which one it becomes
+        limit = fcr_expected[2:]
+        offer = np.concatenate([np.maximum(fcr_expected[:2], limit) + 1e-3, limit])
+        _, v = plan(night, offer, b, r, soc0, trade=idle)                           # 00:30
+        v = np.concatenate([np.where(fcr[:2] >= limit, v[:2], 0), v[2:]])
+    else:
+        _, v = plan(night, fcr_expected, b, r, soc0, trade=idle)                    # 00:30
     trade = idle
     if trade is None:
-        trade, _ = plan(noon, fcr_expected, b, r, soc0, early=v[:2])                # 12:00
-    _, v = plan(spot, fcr_expected, b, r, soc0, trade=trade, early=v[:2])           # 18:00
+        trade, _ = plan(noon, fcr_noon, b, r, soc0, early=v[:2])                    # 12:00
+    _, v = plan(spot, fcr_evening, b, r, soc0, trade=trade, early=v[:2])            # 18:00
     return settle(trade, v, spot, fcr, b, r)
 
 
 def run(night: pd.DataFrame, noon: pd.DataFrame, fcr_expected: dict, spot: pd.DataFrame, fcr: dict,
         strategy: str = "both", soc0: float = 1.0, b: Battery = Battery(), r: Reserve = Reserve(),
-        n_jobs: int = -1) -> pd.DataFrame:
-    """``run_day`` for every day of ``spot``; one row per delivery day."""
+        n_jobs: int = -1, fcr_noon: dict | None = None, fcr_evening: dict | None = None,
+        limits: bool = False) -> pd.DataFrame:
+    """``run_day`` for every day of ``spot``; one row per delivery day.
+
+    ``fcr_noon`` and ``fcr_evening`` only need the second auction: the first is already settled."""
     days = spot.index
-    stack = lambda d: np.stack([d[k].reindex(days).to_numpy() for k in MARKETS], axis=1)  # noqa: E731
-    args = [night.reindex(days).to_numpy(), noon.reindex(days).to_numpy(), stack(fcr_expected),
-            spot.to_numpy(), stack(fcr)]
+
+    def stack(d: dict) -> np.ndarray:
+        return np.stack([d[k].reindex(days).to_numpy() for k in MARKETS], axis=1)
+
+    views = [stack(fcr_expected)]
+    for later in (fcr_noon, fcr_evening):
+        views.append(views[-1] if later is None else stack({**fcr_expected, **later}))
+    args = [night.reindex(days).to_numpy(), noon.reindex(days).to_numpy(), views[0],
+            spot.to_numpy(), stack(fcr), *views[1:]]
     if any(np.isnan(x).any() for x in args):
         raise ValueError("prices or forecasts are missing for some delivery days")
     rows = Parallel(n_jobs=n_jobs, batch_size=16)(
-        delayed(run_day)(*x, strategy, soc0, b, r) for x in zip(*args))
+        delayed(run_day)(*x[:5], strategy, soc0, b, r, *x[5:], limits) for x in zip(*args))
     return pd.DataFrame(rows, index=days)

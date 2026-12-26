@@ -282,3 +282,25 @@ def battery_board(live_dir: Path, quarters: pd.DataFrame) -> dict | None:
     return {"days": len(s), "profit": s.actual.mean(), "median": s["q0.50"].mean(),
             "cover50": s.actual.between(s["q0.25"], s["q0.75"]).mean(),
             "cover90": s.actual.between(s["q0.05"], s["q0.95"]).mean(), "pinball": pinball(s).mean()}
+
+
+def fcr_board(live_dir: Path, market: dict) -> dict | None:
+    """Live error of the forecast for the second FCR-D auction, against two rules that need no model:
+    it pays what it paid the day before, or what the first auction paid. Mean over up and down."""
+    path = Path(live_dir) / "fcr.parquet"
+    if not path.exists():
+        return None
+    s = pd.read_parquet(path)
+    settled = market["price_late_up"].index.intersection(market["price_late_down"].index)
+    s = s[(s.source == "live") & (s.issued_at < [gate_closure(d) for d in s.delivery_day])
+          & s.delivery_day.isin(settled)]
+    if s.empty:
+        return None
+    miss = {"mae": [], "last_day": [], "first_auction": []}
+    for p in ("up", "down"):
+        late = market[f"price_late_{p}"].asfreq("D")
+        at = pd.MultiIndex.from_arrays([s.delivery_day, s.hour])
+        actual, before = (x.stack().reindex(at).to_numpy() for x in (late, late.shift(1)))
+        for k, guess in {"mae": s[f"late_{p}"], "last_day": before, "first_auction": s[f"early_{p}"]}.items():
+            miss[k].append(np.abs(np.asarray(guess, dtype=float) - actual))
+    return {"days": s.delivery_day.nunique(), **{k: float(np.nanmean(v)) for k, v in miss.items()}}
