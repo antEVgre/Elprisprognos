@@ -130,34 +130,36 @@ def _gbm(X: pd.DataFrame, y: np.ndarray, new: pd.DataFrame) -> np.ndarray:
 MODELS = {"ridge": _ridge, "gbm": _gbm}
 
 
-def _block(X: pd.DataFrame, y: pd.Series, block: pd.DatetimeIndex, window: int) -> pd.DataFrame:
+def _block(X: pd.DataFrame, y: pd.Series, block: pd.DatetimeIndex, window: int,
+           models: tuple = tuple(MODELS)) -> pd.DataFrame:
     """Forecasts for the days in ``block``, fitted on delivery days before the first of them."""
     day = X.index.get_level_values(0)
     train = (day < block[0]) & (day >= block[0] - pd.Timedelta(days=window)) & y.notna().to_numpy()
     new = X[day.isin(block)]
-    return pd.DataFrame({k: f(X[train], y[train].to_numpy(), new) for k, f in MODELS.items()}, index=new.index)
+    return pd.DataFrame({k: MODELS[k](X[train], y[train].to_numpy(), new) for k in models}, index=new.index)
 
 
 def walk_forward(market: dict, spot: pd.DataFrame, days: pd.DatetimeIndex, window: int = WINDOW,
-                 refit: int = REFIT, n_jobs: int = -1) -> dict[tuple, dict[tuple, pd.DataFrame]]:
-    """{(model, stage): {market: day x hour forecasts in EUR}} for ``ridge``, ``gbm`` and their ``mean``.
+                 refit: int = REFIT, n_jobs: int = -1, models: tuple = tuple(MODELS),
+                 stages: tuple = tuple(STAGES)) -> dict[tuple, dict[tuple, pd.DataFrame]]:
+    """{(model, stage): {market: day x hour forecasts in EUR}} for ``models`` and their ``mean``.
 
     A model used for delivery day D has only seen outcomes up to D-1, which are known at 00:30 on D-1."""
     first = pd.Timestamp(FIRST_DAY) + pd.Timedelta(days=7)
     if days[0] - first < pd.Timedelta(days=MIN_DAYS):
         raise ValueError(f"at least {MIN_DAYS} days of history are needed before {days[0].date()}")
     every = pd.date_range(first, days[-1])
-    X = {s: features(market, spot, every, s) for s in STAGES}
-    y = {k: pd.Series(np.log1p(market[f"price_{k[0]}_{k[1]}"].reindex(every)).to_numpy().ravel(), X["night"].index)
+    X = {s: features(market, spot, every, s) for s in stages}
+    y = {k: pd.Series(np.log1p(market[f"price_{k[0]}_{k[1]}"].reindex(every)).to_numpy().ravel(), X[stages[0]].index)
          for k in MARKETS}
     blocks = [days[i:i + refit] for i in range(0, len(days), refit)]
-    jobs = [(s, k, b) for s, open_ in STAGES.items() for k in open_ for b in blocks]
-    parts = Parallel(n_jobs=n_jobs)(delayed(_block)(X[s], y[k], b, window) for s, k, b in jobs)
+    jobs = [(s, k, b) for s in stages for k in STAGES[s] for b in blocks]
+    parts = Parallel(n_jobs=n_jobs)(delayed(_block)(X[s], y[k], b, window, models) for s, k, b in jobs)
     out = {}
-    for s, open_ in STAGES.items():
-        for k in open_:
+    for s in stages:
+        for k in STAGES[s]:
             f = pd.concat([p for (s_, k_, _), p in zip(jobs, parts) if (s_, k_) == (s, k)])
-            f["mean"] = f[list(MODELS)].mean(axis=1)
+            f["mean"] = f[list(models)].mean(axis=1)
             for name in f:
                 out.setdefault((name, s), {})[k] = np.expm1(f[name]).clip(lower=0).unstack("hour")
     return out
@@ -172,3 +174,18 @@ def to_mean(forecast: pd.DataFrame, actual: pd.DataFrame, window: int = 182, min
     a = actual.reindex(forecast.index).clip(upper=cap).mean(axis=1)
     roll = lambda s: s.rolling(window, min_periods=min_days).mean().shift(1)            # noqa: E731
     return forecast.mul(roll(a) / roll(forecast.mean(axis=1)), axis=0).dropna(how="all")
+
+
+def second_auction(market: dict, spot: pd.DataFrame, day: pd.Timestamp, n_jobs: int = -1) -> pd.DataFrame:
+    """The live forecast: what the second auction for ``day`` will pay, made on the morning before.
+
+    Same model as in the back-test (ridge, moved to the mean) at the noon stage. One row per hour with
+    the known first-auction prices and the forecasts."""
+    first = market["price_early_up"].index
+    if day not in first:
+        raise RuntimeError(f"first FCR-D auction for {day:%Y-%m-%d} not published")
+    days = pd.date_range(end=day, periods=26 * REFIT + 1)       # half a year for ``to_mean``; day is refitted last
+    f = walk_forward(market, spot, days, n_jobs=n_jobs, models=("ridge",), stages=("noon",))["ridge", "noon"]
+    out = {f"early_{p}": market[f"price_early_{p}"].loc[day] for p in ("up", "down")}
+    out |= {f"late_{p}": to_mean(f["late", p], market[f"price_late_{p}"]).loc[day] for p in ("up", "down")}
+    return pd.DataFrame(out).rename_axis("hour").reset_index()

@@ -75,6 +75,7 @@ python scripts/run_quarter_bands_experiment.py  # 15-minute bands (~2 min, after
 python scripts/run_scenario_experiment.py  # range of a battery's daily profit (~1 min, after the bands)
 python scripts/run_horizons.py --horizons 2  # two-day-ahead forecast, needed by the next line
 python scripts/run_fcr_experiment.py    # day-ahead, FCR-D or both (~2 min, after the spike experiment)
+python scripts/run_fcr_forecast.py      # FCR-D price forecast and price-limited bids (~5 min, after the one above)
 python -m pytest tests
 ```
 
@@ -104,6 +105,7 @@ src/elprisprognos/hydro.py     hydro balance: reservoir deviation from normal (p
 src/elprisprognos/spikes.py    price-spike probability: threshold, features, classifiers, scores
 src/elprisprognos/battery.py   battery plan on a forecast, settled at actual prices
 src/elprisprognos/fcr.py       FCR-D prices, and a battery choosing between day-ahead and FCR-D
+src/elprisprognos/fcr_forecast.py  FCR-D price forecast, updated at each gate closure
 src/elprisprognos/quarters.py  15-minute forecast: shape within the hour on top of the hourly forecast
 src/elprisprognos/quarter_bands.py  uncertainty bands for the 15-minute forecast
 src/elprisprognos/scenarios.py  price scenarios for a whole day, range of a battery's daily profit
@@ -121,6 +123,7 @@ scripts/run_flowbased_experiment.py  flow-based net positions: with vs without v
 scripts/run_spike_experiment.py  price-spike model vs the production forecast
 scripts/run_battery_value.py   battery profit per forecast, sensitivities, figure
 scripts/run_fcr_experiment.py  day-ahead, FCR-D or both: three strategies, value of the forecast
+scripts/run_fcr_forecast.py    FCR-D price forecast: error, battery profit, price-limited bids
 scripts/run_quarter_experiment.py  15-minute forecast vs the flat hourly one, error and battery profit
 scripts/run_quarter_bands_experiment.py  15-minute bands: five methods, pinball loss and coverage
 scripts/run_scenario_experiment.py  range of a battery's daily profit: five kinds of scenarios

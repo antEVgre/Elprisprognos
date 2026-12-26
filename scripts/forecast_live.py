@@ -43,6 +43,11 @@ def main() -> None:
         from elprisprognos.data import update_prices
         start = (pd.Timestamp.now(tz=TZ).tz_localize(None).normalize() - pd.Timedelta(days=7))
         update_prices("SE3", start.strftime("%Y-%m-%d"), ROOT / "data")
+        try:        # FCR-D prices only score that forecast: never let them stop the update
+            from elprisprognos.fcr_forecast import load_market
+            load_market(ROOT / "data", refresh=True)
+        except Exception as err:
+            print(f"FCR prices not refreshed: {err}")
         from build_dashboard import build
         build(ROOT)
         return

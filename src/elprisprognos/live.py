@@ -182,6 +182,7 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
         _try("spike risk", spike_risk, issue_day, data_dir, live_dir, now)
         _try("15-minute forecast", quarter_forecast, issue_day, data_dir, live_dir, now)
         _try("battery profit", battery_forecast, issue_day, data_dir, live_dir, now)
+        _try("FCR-D forecast", fcr_forecast, issue_day, data_dir, live_dir, now, update=update)
         _try("shadow forecasts", shadow_forecast, issue_day, data_dir, live_dir, now)
     return new
 
@@ -319,6 +320,21 @@ def battery_forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
                         "volumes": [volumes.round(6).tolist()]})
     new[QCOLS] = profit_quantiles(volumes, prices)
     return store_day(new, live_dir / "battery.parquet", day, now)
+
+
+def fcr_forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path,
+                 now: pd.Timestamp | None = None, update: bool = True) -> pd.DataFrame:
+    """What tomorrow's second FCR-D auction (closes 18:00 today) is expected to pay per hour, next to the
+    first auction's known prices (``fcr_forecast.py``). Stored in ``live/fcr.parquet`` with the same
+    issue-time rules as the live store: finished before 12:00, so the day-ahead result is not in it."""
+    from .fcr_forecast import load_market, second_auction
+    if update:
+        _try("FCR prices", load_market, data_dir, refresh=True)
+    day = issue_day + pd.Timedelta(days=1)
+    known = {k: v.loc[:day if "_early_" in k else issue_day] for k, v in load_market(data_dir).items()}
+    new = second_auction(known, load_matrix("SE3", data_dir).loc[:issue_day], day)
+    new.insert(0, "delivery_day", day)
+    return store_day(new, live_dir / "fcr.parquet", day, now)
 
 
 def store_day(new: pd.DataFrame, path: Path, day: pd.Timestamp,

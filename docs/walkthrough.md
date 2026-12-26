@@ -475,6 +475,20 @@ FCR-D är reserven som fångar upp stora frekvensstörningar. Du får betalt per
 * **FCR-D-priset är den stora okända.** Att känna det i förväg vore värt 459 000 kr, mot 95 000 kr för day-ahead-priset. En del är sällsynta pristoppar i den andra auktionen, som kan vara omöjliga att förutse.
 * **Intäkten från FCR-D faller:** från 1 015 000 till 600 000 kr mellan valideringsåret och teståret.
 
+### Vad kommer FCR-D att betala? (`fcr_forecast.py`)
+
+Batteriet ovan antog att FCR-D betalar som i går. Två saker ändrades, och tillsammans gav de **958 000 kr per MW i stället för 805 000** på teståret (+19 %, p = 0,005).
+
+**Prognosen uppdateras när auktionerna stänger.** 00:30 bygger den på gårdagens priser och volymer, 12:00 även på första auktionens resultat och 18:00 även på elpriset för dygnet. Modellen är en ridge-regression på logaritmen av priset.
+
+**Från median till medel.** En modell på logaritmerade priser hamnar nära medianen, det typiska priset. Men förväntad vinst beror på medelpriset, och det ligger högre eftersom några timmar är mycket dyra. Utan justering sålde batteriet allt i första auktionen och missade topparna: felet var lägre men vinsten också. Prognosen skalas därför upp med kvoten mellan verkliga och förutsagda priser det senaste halvåret.
+
+**Prisgräns i budet.** En megawatt som säljs i första auktionen kan inte säljas i den andra. Budet i den första ska därför kräva minst det pris du väntar dig i den andra, alltså *alternativkostnaden*. Blir priset lägre behåller du kapaciteten. Det är samma tanke som bakom vattenvärdet i vattenkraft: sälj inte i dag för mindre än vad vattnet väntas vara värt senare.
+
+* **Tre dagar med pristoppar gav 56 % av vinstökningen.** Utan dem är ökningen 68 000 kr, fortfarande statistiskt säker.
+* **På valideringsåret var modellen knappt bättre än en enkel regel** (första auktionens pris som gissning för den andra, p = 0,93). Fördelen mot den regeln syns alltså bara på teståret.
+* **Två tredjedelar av gapet till perfekt kunskap finns kvar**, främst toppar som inget i indata varnar för.
+
 ### Den gemensamma lärdomen
 
 **En variabel hjälper bara om den bär information som inte redan finns i informationsmängden.** Fundamentala drivare som rör sig långsamt (bränslepriser, vattenläge, pågående avbrott) är viktiga för *prisnivån*, men för en prognos en dag framåt finns de redan i gårdagens priser. Det som hjälper är det som ändras över natten och som går att förutse: vädret. Det är samma princip som gör att en handlare bryr sig mer om *förändringen* i vindprognosen sedan i går än om nivån.

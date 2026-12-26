@@ -31,6 +31,7 @@ live forecast exists, and otherwise tries again.
 * `live/spikes.parquet`: tomorrow's probability of a price spike per hour (see [the spike model](experiments.md#a-separate-model-for-price-spikes-the-probability-is-live-the-price-correction-is-not)).
 * `live/quarters.parquet`: tomorrow's price per 15 minutes with 5–95 % quantiles; every hour averages to the published hourly forecast.
 * `live/battery.parquet`: the plan of a 1 MW / 2 MWh battery for tomorrow and the 5–95 % quantiles of its profit.
+* `live/fcr.parquet`: tomorrow's FCR-D prices per hour: the first auction's result and our forecast for the second, which closes at 18:00 (see [the experiment](battery.md#forecasting-the-fcr-d-price-19--profit)).
 * `live/scores.csv`: one row per settled live forecast (delivery day x horizon).
 
 ```bash

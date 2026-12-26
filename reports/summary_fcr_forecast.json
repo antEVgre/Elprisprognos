@@ -1,0 +1,892 @@
+{
+  "validation": {
+    "strategies": {
+      "last day": {
+        "profit": 106010.4028,
+        "day_ahead": 22513.897,
+        "fcr_early": 48195.4363,
+        "fcr_late": 35301.0696,
+        "better_days": 0.0,
+        "worse_days": 0.0,
+        "share_of_gap": 0.0
+      },
+      "last day + limits": {
+        "profit": 104869.9517,
+        "day_ahead": 22918.8361,
+        "fcr_early": 53653.5874,
+        "fcr_late": 28297.5282,
+        "better_days": 0.5507,
+        "worse_days": 0.3452,
+        "share_of_gap": -0.0169
+      },
+      "last day, then first auction": {
+        "profit": 113795.7935,
+        "day_ahead": 23053.2874,
+        "fcr_early": 48195.4363,
+        "fcr_late": 42547.0698,
+        "better_days": 0.474,
+        "worse_days": 0.4164,
+        "share_of_gap": 0.1155
+      },
+      "last day, then first auction + limits": {
+        "profit": 112819.5962,
+        "day_ahead": 23798.0165,
+        "fcr_early": 53653.5874,
+        "fcr_late": 35367.9923,
+        "better_days": 0.6164,
+        "worse_days": 0.3479,
+        "share_of_gap": 0.1011
+      },
+      "ridge": {
+        "profit": 102995.5782,
+        "day_ahead": 25100.1454,
+        "fcr_early": 61873.0192,
+        "fcr_late": 16022.4136,
+        "better_days": 0.6767,
+        "worse_days": 0.3205,
+        "share_of_gap": -0.0447
+      },
+      "ridge + limits": {
+        "profit": 109539.4032,
+        "day_ahead": 26342.9067,
+        "fcr_early": 61860.7561,
+        "fcr_late": 21335.7404,
+        "better_days": 0.7151,
+        "worse_days": 0.2849,
+        "share_of_gap": 0.0524
+      },
+      "ridge, mean price": {
+        "profit": 107331.771,
+        "day_ahead": 23882.1009,
+        "fcr_early": 51989.9617,
+        "fcr_late": 31459.7085,
+        "better_days": 0.6658,
+        "worse_days": 0.3342,
+        "share_of_gap": 0.0196
+      },
+      "ridge, mean price + limits": {
+        "profit": 114229.5822,
+        "day_ahead": 25526.4533,
+        "fcr_early": 51894.3013,
+        "fcr_late": 36808.8277,
+        "better_days": 0.6712,
+        "worse_days": 0.3288,
+        "share_of_gap": 0.122
+      },
+      "LightGBM": {
+        "profit": 103384.2605,
+        "day_ahead": 24999.8309,
+        "fcr_early": 57376.3808,
+        "fcr_late": 21008.0489,
+        "better_days": 0.6164,
+        "worse_days": 0.3836,
+        "share_of_gap": -0.039
+      },
+      "LightGBM + limits": {
+        "profit": 108782.5463,
+        "day_ahead": 25612.0381,
+        "fcr_early": 60976.166,
+        "fcr_late": 22194.3422,
+        "better_days": 0.6877,
+        "worse_days": 0.3123,
+        "share_of_gap": 0.0411
+      },
+      "LightGBM, mean price": {
+        "profit": 105646.2523,
+        "day_ahead": 24121.0971,
+        "fcr_early": 49970.9437,
+        "fcr_late": 31554.2115,
+        "better_days": 0.5671,
+        "worse_days": 0.4329,
+        "share_of_gap": -0.0054
+      },
+      "LightGBM, mean price + limits": {
+        "profit": 111464.8707,
+        "day_ahead": 25027.5775,
+        "fcr_early": 52927.8844,
+        "fcr_late": 33509.4089,
+        "better_days": 0.6356,
+        "worse_days": 0.3644,
+        "share_of_gap": 0.081
+      },
+      "ridge + LightGBM": {
+        "profit": 103324.0017,
+        "day_ahead": 25115.4257,
+        "fcr_early": 61190.0918,
+        "fcr_late": 17018.4842,
+        "better_days": 0.6767,
+        "worse_days": 0.3233,
+        "share_of_gap": -0.0399
+      },
+      "ridge + LightGBM + limits": {
+        "profit": 109461.9951,
+        "day_ahead": 26077.422,
+        "fcr_early": 62335.9717,
+        "fcr_late": 21048.6014,
+        "better_days": 0.7123,
+        "worse_days": 0.2877,
+        "share_of_gap": 0.0512
+      },
+      "ridge + LightGBM, mean price": {
+        "profit": 107229.2318,
+        "day_ahead": 23873.7472,
+        "fcr_early": 52574.6072,
+        "fcr_late": 30780.8774,
+        "better_days": 0.5973,
+        "worse_days": 0.4027,
+        "share_of_gap": 0.0181
+      },
+      "ridge + LightGBM, mean price + limits": {
+        "profit": 113174.9534,
+        "day_ahead": 25127.7007,
+        "fcr_early": 52898.2343,
+        "fcr_late": 35149.0184,
+        "better_days": 0.663,
+        "worse_days": 0.337,
+        "share_of_gap": 0.1063
+      },
+      "FCR-D prices known": {
+        "profit": 173390.7979,
+        "day_ahead": 22608.5914,
+        "fcr_early": 55582.9818,
+        "fcr_late": 95199.2247,
+        "better_days": 0.9589,
+        "worse_days": 0.0384,
+        "share_of_gap": 1.0
+      }
+    },
+    "rules": [
+      {
+        "a": "ridge, mean price + limits",
+        "b": "last day",
+        "eur_per_year": 8219.17939977541,
+        "p": 0.03413129844782358
+      },
+      {
+        "a": "ridge, mean price + limits",
+        "b": "last day, then first auction",
+        "eur_per_year": 433.7887576381254,
+        "p": 0.9339506687252218
+      },
+      {
+        "a": "last day, then first auction",
+        "b": "last day",
+        "eur_per_year": 7785.390642137287,
+        "p": 0.1563229906530063
+      }
+    ],
+    "sensitivity": {
+      "main case": {
+        "last day": 106010.40280958537,
+        "last day, then first auction": 113795.79345172264,
+        "ridge, mean price + limits": 114229.58220936079,
+        "rules": [
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day",
+            "eur_per_year": 8219.17939977541,
+            "p": 0.03413129844782358
+          },
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day, then first auction",
+            "eur_per_year": 433.7887576381254,
+            "p": 0.9339506687252218
+          },
+          {
+            "a": "last day, then first auction",
+            "b": "last day",
+            "eur_per_year": 7785.390642137287,
+            "p": 0.1563229906530063
+          }
+        ]
+      },
+      "prices paid up to 50 EUR": {
+        "last day": 96880.66622444114,
+        "last day, then first auction": 99120.86259908926,
+        "ridge, mean price + limits": 104688.64347441975,
+        "rules": [
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day",
+            "eur_per_year": 7807.977249978617,
+            "p": 1.3425255515600198e-06
+          },
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day, then first auction",
+            "eur_per_year": 5567.780875330487,
+            "p": 0.00035411378487609703
+          },
+          {
+            "a": "last day, then first auction",
+            "b": "last day",
+            "eur_per_year": 2240.196374648127,
+            "p": 0.0006720748095007355
+          }
+        ]
+      }
+    },
+    "accuracy": {
+      "last day | early up": {
+        "mae": 3.198,
+        "mae_cap": 2.886,
+        "bias_cap": 0.003
+      },
+      "last day | early down": {
+        "mae": 2.937,
+        "mae_cap": 2.925,
+        "bias_cap": 0.0
+      },
+      "last day | late up": {
+        "mae": 6.685,
+        "mae_cap": 4.931,
+        "bias_cap": 0.004
+      },
+      "last day | late down": {
+        "mae": 12.675,
+        "mae_cap": 4.22,
+        "bias_cap": 0.008
+      },
+      "last day, then first auction | early up": {
+        "mae": 3.198,
+        "mae_cap": 2.886,
+        "bias_cap": 0.003
+      },
+      "last day, then first auction | early down": {
+        "mae": 2.937,
+        "mae_cap": 2.925,
+        "bias_cap": 0.0
+      },
+      "last day, then first auction | late up": {
+        "mae": 5.769,
+        "mae_cap": 4.665,
+        "bias_cap": 0.226
+      },
+      "last day, then first auction | late down": {
+        "mae": 8.477,
+        "mae_cap": 4.218,
+        "bias_cap": 0.997
+      },
+      "ridge | early up": {
+        "mae": 2.541,
+        "mae_cap": 2.385,
+        "bias_cap": -0.66
+      },
+      "ridge | early down": {
+        "mae": 2.404,
+        "mae_cap": 2.398,
+        "bias_cap": -0.505
+      },
+      "ridge | late up": {
+        "mae": 4.596,
+        "mae_cap": 3.645,
+        "bias_cap": -1.646
+      },
+      "ridge | late down": {
+        "mae": 7.201,
+        "mae_cap": 2.948,
+        "bias_cap": -1.4
+      },
+      "ridge, mean price | early up": {
+        "mae": 2.665,
+        "mae_cap": 2.509,
+        "bias_cap": -0.052
+      },
+      "ridge, mean price | early down": {
+        "mae": 2.574,
+        "mae_cap": 2.568,
+        "bias_cap": 0.156
+      },
+      "ridge, mean price | late up": {
+        "mae": 4.911,
+        "mae_cap": 3.955,
+        "bias_cap": -0.402
+      },
+      "ridge, mean price | late down": {
+        "mae": 7.653,
+        "mae_cap": 3.4,
+        "bias_cap": -0.317
+      },
+      "LightGBM | early up": {
+        "mae": 2.605,
+        "mae_cap": 2.448,
+        "bias_cap": -0.762
+      },
+      "LightGBM | early down": {
+        "mae": 2.379,
+        "mae_cap": 2.373,
+        "bias_cap": -0.689
+      },
+      "LightGBM | late up": {
+        "mae": 4.789,
+        "mae_cap": 3.839,
+        "bias_cap": -1.244
+      },
+      "LightGBM | late down": {
+        "mae": 7.198,
+        "mae_cap": 2.942,
+        "bias_cap": -1.331
+      },
+      "LightGBM, mean price | early up": {
+        "mae": 2.706,
+        "mae_cap": 2.55,
+        "bias_cap": -0.096
+      },
+      "LightGBM, mean price | early down": {
+        "mae": 2.538,
+        "mae_cap": 2.531,
+        "bias_cap": -0.022
+      },
+      "LightGBM, mean price | late up": {
+        "mae": 5.007,
+        "mae_cap": 4.057,
+        "bias_cap": -0.48
+      },
+      "LightGBM, mean price | late down": {
+        "mae": 7.7,
+        "mae_cap": 3.415,
+        "bias_cap": -0.269
+      },
+      "ridge + LightGBM | early up": {
+        "mae": 2.523,
+        "mae_cap": 2.366,
+        "bias_cap": -0.74
+      },
+      "ridge + LightGBM | early down": {
+        "mae": 2.343,
+        "mae_cap": 2.337,
+        "bias_cap": -0.628
+      },
+      "ridge + LightGBM | late up": {
+        "mae": 4.611,
+        "mae_cap": 3.66,
+        "bias_cap": -1.51
+      },
+      "ridge + LightGBM | late down": {
+        "mae": 7.112,
+        "mae_cap": 2.859,
+        "bias_cap": -1.428
+      },
+      "ridge + LightGBM, mean price | early up": {
+        "mae": 2.637,
+        "mae_cap": 2.48,
+        "bias_cap": -0.072
+      },
+      "ridge + LightGBM, mean price | early down": {
+        "mae": 2.514,
+        "mae_cap": 2.508,
+        "bias_cap": 0.072
+      },
+      "ridge + LightGBM, mean price | late up": {
+        "mae": 4.878,
+        "mae_cap": 3.927,
+        "bias_cap": -0.449
+      },
+      "ridge + LightGBM, mean price | late down": {
+        "mae": 7.627,
+        "mae_cap": 3.374,
+        "bias_cap": -0.266
+      }
+    },
+    "by_quarter": {
+      "2024Q4": {
+        "last day": 2554.9,
+        "last day, then first auction": 2582.1,
+        "ridge, mean price + limits": 2937.4
+      },
+      "2025Q1": {
+        "last day": 24988.8,
+        "last day, then first auction": 25626.7,
+        "ridge, mean price + limits": 26119.8
+      },
+      "2025Q2": {
+        "last day": 30929.4,
+        "last day, then first auction": 36572.3,
+        "ridge, mean price + limits": 32366.3
+      },
+      "2025Q3": {
+        "last day": 25983.1,
+        "last day, then first auction": 26840.3,
+        "ridge, mean price + limits": 30273.2
+      },
+      "2025Q4": {
+        "last day": 21554.1,
+        "last day, then first auction": 22174.5,
+        "ridge, mean price + limits": 22532.8
+      }
+    },
+    "best_5_days": 5576.005173213098,
+    "worst_5_days": -3918.119253586548
+  },
+  "test": {
+    "strategies": {
+      "last day": {
+        "profit": 73149.0075,
+        "day_ahead": 28733.8181,
+        "fcr_early": 28613.7859,
+        "fcr_late": 15801.4035,
+        "better_days": 0.0,
+        "worse_days": 0.0,
+        "share_of_gap": 0.0
+      },
+      "last day + limits": {
+        "profit": 80401.5788,
+        "day_ahead": 28766.3412,
+        "fcr_early": 36679.947,
+        "fcr_late": 14955.2906,
+        "better_days": 0.5616,
+        "worse_days": 0.3178,
+        "share_of_gap": 0.1739
+      },
+      "last day, then first auction": {
+        "profit": 74953.4001,
+        "day_ahead": 28426.5422,
+        "fcr_early": 28613.7859,
+        "fcr_late": 17913.0721,
+        "better_days": 0.3945,
+        "worse_days": 0.4082,
+        "share_of_gap": 0.0433
+      },
+      "last day, then first auction + limits": {
+        "profit": 81148.3948,
+        "day_ahead": 28757.041,
+        "fcr_early": 36679.947,
+        "fcr_late": 15711.4068,
+        "better_days": 0.5534,
+        "worse_days": 0.389,
+        "share_of_gap": 0.1918
+      },
+      "ridge": {
+        "profit": 76582.3804,
+        "day_ahead": 29917.9388,
+        "fcr_early": 36022.1217,
+        "fcr_late": 10642.32,
+        "better_days": 0.6247,
+        "worse_days": 0.3753,
+        "share_of_gap": 0.0823
+      },
+      "ridge + limits": {
+        "profit": 83903.1814,
+        "day_ahead": 30689.6817,
+        "fcr_early": 36738.4283,
+        "fcr_late": 16475.0714,
+        "better_days": 0.6849,
+        "worse_days": 0.3123,
+        "share_of_gap": 0.2579
+      },
+      "ridge, mean price": {
+        "profit": 78064.6939,
+        "day_ahead": 29401.8931,
+        "fcr_early": 28738.5954,
+        "fcr_late": 19924.2055,
+        "better_days": 0.5836,
+        "worse_days": 0.4137,
+        "share_of_gap": 0.1179
+      },
+      "ridge, mean price + limits": {
+        "profit": 87068.1103,
+        "day_ahead": 29905.149,
+        "fcr_early": 32406.3659,
+        "fcr_late": 24756.5954,
+        "better_days": 0.6247,
+        "worse_days": 0.3753,
+        "share_of_gap": 0.3337
+      },
+      "LightGBM": {
+        "profit": 76885.5553,
+        "day_ahead": 29855.3816,
+        "fcr_early": 34380.0041,
+        "fcr_late": 12650.1696,
+        "better_days": 0.5562,
+        "worse_days": 0.4384,
+        "share_of_gap": 0.0896
+      },
+      "LightGBM + limits": {
+        "profit": 85374.2979,
+        "day_ahead": 30338.8104,
+        "fcr_early": 36437.9082,
+        "fcr_late": 18597.5793,
+        "better_days": 0.6384,
+        "worse_days": 0.3562,
+        "share_of_gap": 0.2931
+      },
+      "LightGBM, mean price": {
+        "profit": 78248.4512,
+        "day_ahead": 29055.0388,
+        "fcr_early": 29227.3174,
+        "fcr_late": 19966.0951,
+        "better_days": 0.5315,
+        "worse_days": 0.4658,
+        "share_of_gap": 0.1223
+      },
+      "LightGBM, mean price + limits": {
+        "profit": 87889.7546,
+        "day_ahead": 30028.2658,
+        "fcr_early": 32393.3696,
+        "fcr_late": 25468.1193,
+        "better_days": 0.6274,
+        "worse_days": 0.3699,
+        "share_of_gap": 0.3534
+      },
+      "ridge + LightGBM": {
+        "profit": 75823.1174,
+        "day_ahead": 30051.3406,
+        "fcr_early": 35493.3149,
+        "fcr_late": 10278.462,
+        "better_days": 0.5753,
+        "worse_days": 0.4164,
+        "share_of_gap": 0.0641
+      },
+      "ridge + LightGBM + limits": {
+        "profit": 85235.4654,
+        "day_ahead": 30509.2982,
+        "fcr_early": 36925.3761,
+        "fcr_late": 17800.7912,
+        "better_days": 0.6685,
+        "worse_days": 0.3233,
+        "share_of_gap": 0.2898
+      },
+      "ridge + LightGBM, mean price": {
+        "profit": 77684.993,
+        "day_ahead": 29253.7284,
+        "fcr_early": 29623.4837,
+        "fcr_late": 18807.7809,
+        "better_days": 0.5973,
+        "worse_days": 0.4,
+        "share_of_gap": 0.1088
+      },
+      "ridge + LightGBM, mean price + limits": {
+        "profit": 87603.6537,
+        "day_ahead": 30073.2911,
+        "fcr_early": 32537.7588,
+        "fcr_late": 24992.6038,
+        "better_days": 0.6438,
+        "worse_days": 0.3534,
+        "share_of_gap": 0.3466
+      },
+      "FCR-D prices known": {
+        "profit": 114854.9148,
+        "day_ahead": 27999.4609,
+        "fcr_early": 40153.0567,
+        "fcr_late": 46702.3972,
+        "better_days": 0.8849,
+        "worse_days": 0.1151,
+        "share_of_gap": 1.0
+      }
+    },
+    "rules": [
+      {
+        "a": "ridge, mean price + limits",
+        "b": "last day",
+        "eur_per_year": 13919.102823163543,
+        "p": 0.004785433150719872
+      },
+      {
+        "a": "ridge, mean price + limits",
+        "b": "last day, then first auction",
+        "eur_per_year": 12114.710182517852,
+        "p": 0.014607788900196384
+      },
+      {
+        "a": "last day, then first auction",
+        "b": "last day",
+        "eur_per_year": 1804.392640645693,
+        "p": 0.05353008134436974
+      }
+    ],
+    "sensitivity": {
+      "main case": {
+        "last day": 73149.00749835509,
+        "last day, then first auction": 74953.40013900079,
+        "ridge, mean price + limits": 87068.11032151863,
+        "rules": [
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day",
+            "eur_per_year": 13919.102823163543,
+            "p": 0.004785433150719872
+          },
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day, then first auction",
+            "eur_per_year": 12114.710182517852,
+            "p": 0.014607788900196384
+          },
+          {
+            "a": "last day, then first auction",
+            "b": "last day",
+            "eur_per_year": 1804.392640645693,
+            "p": 0.05353008134436974
+          }
+        ]
+      },
+      "prices paid up to 50 EUR": {
+        "last day": 69109.2539276594,
+        "last day, then first auction": 69833.06880796586,
+        "ridge, mean price + limits": 76089.96808192886,
+        "rules": [
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day",
+            "eur_per_year": 6980.714154269458,
+            "p": 3.7791824283346834e-06
+          },
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day, then first auction",
+            "eur_per_year": 6256.899273963013,
+            "p": 1.6569843959178178e-05
+          },
+          {
+            "a": "last day, then first auction",
+            "b": "last day",
+            "eur_per_year": 723.8148803064439,
+            "p": 0.1459866903227491
+          }
+        ]
+      },
+      "1 h battery (1 MWh)": {
+        "last day": 58021.10585883228,
+        "last day, then first auction": 59474.94796651146,
+        "ridge, mean price + limits": 71947.96820708834,
+        "rules": [
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day",
+            "eur_per_year": 13926.862348256082,
+            "p": 0.007301569958942438
+          },
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day, then first auction",
+            "eur_per_year": 12473.020240576887,
+            "p": 0.019427802653047603
+          },
+          {
+            "a": "last day, then first auction",
+            "b": "last day",
+            "eur_per_year": 1453.8421076791906,
+            "p": 0.09735006666498712
+          }
+        ]
+      },
+      "4 h battery (4 MWh)": {
+        "last day": 94874.39594892152,
+        "last day, then first auction": 96909.4888534697,
+        "ridge, mean price + limits": 107197.82969275556,
+        "rules": [
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day",
+            "eur_per_year": 12323.433743834057,
+            "p": 0.0009406433356907096
+          },
+          {
+            "a": "ridge, mean price + limits",
+            "b": "last day, then first auction",
+            "eur_per_year": 10288.340839285891,
+            "p": 0.0067800475984414795
+          },
+          {
+            "a": "last day, then first auction",
+            "b": "last day",
+            "eur_per_year": 2035.0929045481644,
+            "p": 0.03384299399742643
+          }
+        ]
+      }
+    },
+    "accuracy": {
+      "last day | early up": {
+        "mae": 3.702,
+        "mae_cap": 2.648,
+        "bias_cap": -0.007
+      },
+      "last day | early down": {
+        "mae": 1.623,
+        "mae_cap": 1.623,
+        "bias_cap": -0.006
+      },
+      "last day | late up": {
+        "mae": 6.256,
+        "mae_cap": 3.317,
+        "bias_cap": -0.055
+      },
+      "last day | late down": {
+        "mae": 3.274,
+        "mae_cap": 2.039,
+        "bias_cap": -0.017
+      },
+      "last day, then first auction | early up": {
+        "mae": 3.702,
+        "mae_cap": 2.648,
+        "bias_cap": -0.007
+      },
+      "last day, then first auction | early down": {
+        "mae": 1.623,
+        "mae_cap": 1.623,
+        "bias_cap": -0.006
+      },
+      "last day, then first auction | late up": {
+        "mae": 6.02,
+        "mae_cap": 3.78,
+        "bias_cap": 0.947
+      },
+      "last day, then first auction | late down": {
+        "mae": 2.83,
+        "mae_cap": 2.212,
+        "bias_cap": 0.45
+      },
+      "ridge | early up": {
+        "mae": 2.574,
+        "mae_cap": 2.047,
+        "bias_cap": -0.523
+      },
+      "ridge | early down": {
+        "mae": 1.311,
+        "mae_cap": 1.311,
+        "bias_cap": -0.321
+      },
+      "ridge | late up": {
+        "mae": 4.191,
+        "mae_cap": 2.479,
+        "bias_cap": -0.749
+      },
+      "ridge | late down": {
+        "mae": 2.115,
+        "mae_cap": 1.497,
+        "bias_cap": -0.603
+      },
+      "ridge, mean price | early up": {
+        "mae": 2.687,
+        "mae_cap": 2.16,
+        "bias_cap": -0.02
+      },
+      "ridge, mean price | early down": {
+        "mae": 1.344,
+        "mae_cap": 1.344,
+        "bias_cap": -0.094
+      },
+      "ridge, mean price | late up": {
+        "mae": 4.735,
+        "mae_cap": 3.02,
+        "bias_cap": 0.232
+      },
+      "ridge, mean price | late down": {
+        "mae": 2.504,
+        "mae_cap": 1.886,
+        "bias_cap": 0.145
+      },
+      "LightGBM | early up": {
+        "mae": 2.634,
+        "mae_cap": 2.107,
+        "bias_cap": -0.48
+      },
+      "LightGBM | early down": {
+        "mae": 1.307,
+        "mae_cap": 1.307,
+        "bias_cap": -0.261
+      },
+      "LightGBM | late up": {
+        "mae": 4.136,
+        "mae_cap": 2.423,
+        "bias_cap": -0.787
+      },
+      "LightGBM | late down": {
+        "mae": 2.102,
+        "mae_cap": 1.485,
+        "bias_cap": -0.514
+      },
+      "LightGBM, mean price | early up": {
+        "mae": 2.778,
+        "mae_cap": 2.251,
+        "bias_cap": 0.02
+      },
+      "LightGBM, mean price | early down": {
+        "mae": 1.365,
+        "mae_cap": 1.365,
+        "bias_cap": -0.029
+      },
+      "LightGBM, mean price | late up": {
+        "mae": 4.625,
+        "mae_cap": 2.913,
+        "bias_cap": 0.131
+      },
+      "LightGBM, mean price | late down": {
+        "mae": 2.492,
+        "mae_cap": 1.874,
+        "bias_cap": 0.15
+      },
+      "ridge + LightGBM | early up": {
+        "mae": 2.554,
+        "mae_cap": 2.027,
+        "bias_cap": -0.527
+      },
+      "ridge + LightGBM | early down": {
+        "mae": 1.288,
+        "mae_cap": 1.288,
+        "bias_cap": -0.302
+      },
+      "ridge + LightGBM | late up": {
+        "mae": 4.098,
+        "mae_cap": 2.385,
+        "bias_cap": -0.811
+      },
+      "ridge + LightGBM | late down": {
+        "mae": 2.063,
+        "mae_cap": 1.445,
+        "bias_cap": -0.584
+      },
+      "ridge + LightGBM, mean price | early up": {
+        "mae": 2.682,
+        "mae_cap": 2.155,
+        "bias_cap": -0.001
+      },
+      "ridge + LightGBM, mean price | early down": {
+        "mae": 1.336,
+        "mae_cap": 1.336,
+        "bias_cap": -0.062
+      },
+      "ridge + LightGBM, mean price | late up": {
+        "mae": 4.634,
+        "mae_cap": 2.921,
+        "bias_cap": 0.181
+      },
+      "ridge + LightGBM, mean price | late down": {
+        "mae": 2.462,
+        "mae_cap": 1.845,
+        "bias_cap": 0.148
+      }
+    },
+    "by_quarter": {
+      "2025Q4": {
+        "last day": 2060.9,
+        "last day, then first auction": 2070.3,
+        "ridge, mean price + limits": 2009.3
+      },
+      "2026Q1": {
+        "last day": 20074.7,
+        "last day, then first auction": 20789.1,
+        "ridge, mean price + limits": 22745.0
+      },
+      "2026Q2": {
+        "last day": 19155.0,
+        "last day, then first auction": 19953.0,
+        "ridge, mean price + limits": 24969.0
+      },
+      "2026Q3": {
+        "last day": 18835.8,
+        "last day, then first auction": 18599.7,
+        "ridge, mean price + limits": 23516.3
+      },
+      "2026Q4": {
+        "last day": 13022.6,
+        "last day, then first auction": 13541.3,
+        "ridge, mean price + limits": 13828.6
+      }
+    },
+    "best_5_days": 9026.899070861029,
+    "worst_5_days": -733.6801976328766
+  }
+}
