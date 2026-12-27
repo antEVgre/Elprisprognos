@@ -787,7 +787,8 @@ only the morning update for the second auction. {fcr_live}</p></details>
 <p class="note">Mean of LEAR (a regularised linear model on many lagged prices) and LightGBM (gradient-boosted
 trees), re-estimated every day on two years of data, one model per horizon (1–7 days ahead). Inputs are only
 what is known on the issue day: SE3 and neighbouring prices up to that day, weather forecasts issued at least
-horizon + 1 days before delivery (Open-Meteo), the TSO load forecast (day-ahead only), hydro reservoir levels and
+horizon + 1 days before delivery (Open-Meteo), our own wind and solar forecasts for five
+zones built from them, German demand minus wind and solar, the TSO load forecast for SE3 (day-ahead only), hydro reservoir levels and
 nuclear outages as announced in REMIT UMMs (ENTSO-E). The ranges come from each horizon's own errors over the
 last 182 days, measured on an asinh scale. Code and full write-up: <a href="{REPO}">github.com/antEVgre/Elprisprognos</a>.</p>
 </details>

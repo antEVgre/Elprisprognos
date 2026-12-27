@@ -87,7 +87,7 @@ def build_models(area: str = "SE3", data_dir: Path | str = "data",
 
 
 MAX_HORIZON = 7
-RES_HORIZONS = (1,)    # horizons whose live model uses our wind/solar forecasts
+RES_HORIZONS = (1, 2, 3, 4, 5, 6, 7)    # horizons whose live model uses our wind/solar forecasts
 
 
 def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str = "data",
@@ -158,7 +158,7 @@ def build_horizon_models(horizon: int, area: str = "SE3", data_dir: Path | str =
         renewables = "forecast" if h in RES_HORIZONS else "none"
     if renewables != "none":
         # wind/solar forecasts and German residual load (scripts/run_res_experiment.py for
-        # h = 1: test MAE 18.3 -> 17.4; scripts/run_res_horizons.py for h = 2..7)
+        # h = 1: test MAE 18.3 -> 17.4; scripts/run_res_horizons.py for h = 2..7: 2-7 % lower)
         from .renewables import START as RES_START, build_res_features, download_entsoe_res
         oracle = renewables == "oracle"
         download_entsoe_res(RES_START, ahead, data_dir, tso=oracle)  # no-op once cached

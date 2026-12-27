@@ -67,6 +67,7 @@ pip install -r requirements.txt
 python scripts/run_backtest.py          # downloads data to data/, writes reports/
 python scripts/run_probabilistic.py     # quantile forecasts (after run_backtest.py)
 python scripts/run_res_experiment.py    # wind/solar + residual load experiment (~25 min download first)
+python scripts/run_res_horizons.py      # the same inputs 2–7 days ahead (~2 h; the weather history is in seed/)
 python scripts/run_spike_experiment.py  # price-spike model (~15 min first time)
 python scripts/plot_overview.py         # the figure at the top of the README
 python scripts/run_battery_value.py     # what the forecast is worth to a battery (after the spike experiment)
@@ -118,6 +119,7 @@ scripts/run_windows_experiment.py  LEAR averaged over several calibration window
 scripts/run_hydro_experiment.py  hydro balance vs raw reservoir levels, DM tests
 scripts/run_hydro_horizons.py  hydro balance in the 2–7 day models, pooled DM test
 scripts/plot_hydro.py          hydro balance vs SE3 price figure
+scripts/run_res_horizons.py    wind/solar + German residual load in the 2–7 day models, pooled DM test
 scripts/run_transmission_experiment.py  transmission outages: with vs without, DM tests
 scripts/run_flowbased_experiment.py  flow-based net positions: with vs without vs short-window control
 scripts/run_spike_experiment.py  price-spike model vs the production forecast
@@ -145,7 +147,9 @@ tests/                         leakage and DST tests
   published after gate closure. Our own wind/solar forecasts use weather runs ≥ 48 h old and a
   linear power-curve mapping; they are roughly twice as far off as the TSOs' for German wind.
   The German load forecast is stored as currently published (possible later revisions, as for SE3).
-  Day-ahead only; the 2–7 day models do not have these inputs yet.
+  For days 2–7 the German load is our own forecast, about 2 % from the TSO's.
+* Day 7 in the backtest is slightly optimistic: the weather archive goes back seven days, so the later hours of the day use runs
+  from up to 18:00 UTC on the issue day, after the forecast was made. Days 1–6 are not affected.
 * ENTSO-E has no generation data for Denmark after 2026-11-04. The Danish wind and solar mappings are fitted on
   output up to then until the source resumes or is replaced (Energinet publishes the same kind of data).
 * UMM revision histories are fetched per outage over a one-year window around its latest

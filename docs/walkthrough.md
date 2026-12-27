@@ -296,6 +296,8 @@ Kvantilerna kalibreras också på ett fönster som slutar på D-h, eftersom sena
 
 Modellen slår naivt på alla horisonter, men skill faller snabbt. Det största steget sker från dag 1 till dag 2: då är det senaste kända priset två dagar gammalt i stället för ett, och lastprognosen försvinner. Efter dag 4 tappar väderprognoserna själva träffsäkerhet. Från dag 5 är den linjära LEAR lika bra som eller bättre än ensemblen: när indata är svaga har träden mindre att lära sig. Bästa naiva prognos för h > 1 är medel av de senaste 7 kända dagarna, inte "samma dag förra veckan". Det säger något om hur stor del av prisnivån som är ett långsamt tillstånd.
 
+**Uppdatering:** tabellen ovan är den första körningen. Sedan dess har dag 2–7 fått magasinens avvikelse från det normala och egna vind- och solprognoser. Felen är nu 22,4, 24,9, 27,4, 30,2, 32,2 och 32,4 EUR/MWh för dag 2–7. Vinsten av vind och sol är 6,9 % på dag 2 och sjunker till 1,7 % på dag 7, eftersom vindprognosen själv blir sämre. Se `scripts/run_res_horizons.py` och [experiments.md](experiments.md#wind-solar-and-german-residual-load-27-days-ahead-27--lower-error-live).
+
 **Läs:** `pipeline.py:89-141`, ändringarna i `models.py` för `horizon`, `scripts/run_horizons.py`.
 
 ---

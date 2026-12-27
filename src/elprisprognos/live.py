@@ -131,6 +131,27 @@ def _load(path: Path) -> pd.DataFrame:
                                  "issued_at", "source"])
 
 
+BACKTEST = Path(__file__).resolve().parents[2] / "seed" / "backtest_horizons.parquet"
+
+
+def with_current_backtest(store: pd.DataFrame, path: Path = BACKTEST) -> pd.DataFrame:
+    """``store`` with its back-tested rows for days 2-7 replaced by those of the present models
+    (``seed/backtest_horizons.parquet``, written by ``scripts/run_horizons.py``). The quantiles
+    then calibrate on errors of the model that makes the forecast, and the dashboard shows
+    its accuracy. Live and backfilled rows are a record of what was forecast: never touched."""
+    if not path.exists() or not len(store):
+        return store
+    new = pd.read_parquet(path)
+    old = (store.source == "backtest") & store.horizon.isin(new.horizon.unique())
+    keys = ["horizon", "delivery_day", "hour"]
+    new = new.merge(store.loc[old, keys], on=keys).assign(
+        issued_at=pd.Series(pd.NaT, dtype=store.issued_at.dtype), source="backtest")
+    if len(new) != old.sum():       # another period than the stored one: leave the store alone
+        warnings.warn("back-tested forecasts in seed/ do not match the store, keeping the stored ones")
+        return store
+    return pd.concat([store[~old], new[store.columns]], ignore_index=True).sort_values(keys, ignore_index=True)
+
+
 def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bool = True,
              now: pd.Timestamp | None = None, horizons=range(1, MAX_HORIZON + 1)) -> pd.DataFrame:
     """Forecasts issued on ``issue_day`` for the next ``horizons`` days, appended to
@@ -139,7 +160,7 @@ def forecast(issue_day: pd.Timestamp, data_dir: Path, live_dir: Path, update: bo
     if update:
         update_all(data_dir, issue_day)
     path = live_dir / "forecasts.parquet"
-    store = _load(path)
+    store = with_current_backtest(_load(path))
     new = []
     for h in horizons:
         day = issue_day + pd.Timedelta(days=h)

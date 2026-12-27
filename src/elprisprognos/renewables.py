@@ -243,6 +243,14 @@ def ensure_res_seed(data_dir: Path | str = "data") -> None:
             shutil.copy(src, dst)
 
 
+def write_res_seed(data_dir: Path | str = "data") -> None:
+    """Store the lead 3-7 history (float32) under ``seed/``: downloading it takes about a quarter
+    of the free API's daily allowance and, when the server is busy, hours. Open-Meteo, CC BY 4.0."""
+    for lead in range(LEAD + 1, MAX_LEAD + 1):
+        src = _weather_path(data_dir, lead)
+        pd.read_parquet(src).astype("float32").to_parquet(SEED_DIR / src.name, compression="zstd")
+
+
 def load_res_weather(end: str, data_dir: Path | str = "data", refresh: bool = False,
                      lead: int = LEAD) -> pd.DataFrame:
     """Wind and radiation at every point, forecast ``lead`` days before each hour."""

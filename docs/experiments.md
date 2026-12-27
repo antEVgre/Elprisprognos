@@ -10,6 +10,7 @@ and the battery and 15-minute experiments in [battery.md](battery.md).
 | Experiment | Test result | Live? |
 |---|---|---|
 | [Own wind/solar forecasts and German residual load](#wind-solar-and-german-residual-load-46-) | MAE 18.28 → 17.44, p < 0.001 | Yes |
+| [The same inputs, days 2–7](#wind-solar-and-german-residual-load-27-days-ahead-27--lower-error-live) | 6.9 % lower error on day 2, falling to 1.7 % on day 7, pooled p < 0.001 | Yes |
 | [Reservoirs compared with normal, days 2–7](#hydro-balance-in-the-27-day-models-0923--lower-error-live) | Lower error on every day, pooled p = 0.018 | Yes |
 | [Separate model for price spikes](#a-separate-model-for-price-spikes-the-probability-is-live-the-price-correction-is-not) | Better spike risk, p = 0.023; price forecast not significantly better, p = 0.24 | Risk only |
 | [Fresher weather run](#fresher-weather-run-real-but-not-significant-on-its-own-not-live) | MAE 17.44 → 17.15, p = 0.064 | No, being tested on live data |
@@ -82,6 +83,47 @@ the run ([`scripts/run_res_experiment.py`](../scripts/run_res_experiment.py)). T
   correlation 1.00), probably overwritten after the fact. One more reason not to use them.
 * The test year has now been used for eight comparisons; the live track record is the real check.
 
+## Wind, solar and German residual load 2–7 days ahead: 2–7 % lower error, live
+
+The two inputs above were day-ahead only. Further ahead two things pull in opposite directions: the wind forecast gets
+worse, but the newest known price gets older, so there is more left to explain. How far ahead do the inputs still help?
+
+**What had to change** ([`renewables.py`](../src/elprisprognos/renewables.py)). For a forecast h days ahead, the weather comes from
+runs at least h + 1 days old, and the weather-to-MW mapping is fitted on output up to the day before the issue day. The TSO's
+German load forecast exists for the next day only, so load is our own forecast: the profile of the last four days of the same
+type (holidays count as Sundays), scaled to the current level. It is 1.1–1.3 GW (about 2 %) from the TSO's, chosen among six simple rules on data
+before the test year.
+
+The design and the decision rule were committed before the run
+([`scripts/run_res_horizons.py`](../scripts/run_res_horizons.py)): days 2–7 switch together if one pooled Diebold-Mariano test over days 2–6
+gives p < 0.05 and no single day is significantly worse.
+
+| Days ahead | Without | **With own forecasts** | Change | DM p | *With day-ahead quality forecasts (not available in time)* | German wind, MAE in GW |
+|---|---|---|---|---|---|---|
+| 2 | 24.08 | **22.43** | −6.9 % | < 0.001 | *21.45* | 4.0 |
+| 3 | 26.33 | **24.89** | −5.5 % | < 0.001 | *22.97* | 4.9 |
+| 4 | 28.77 | **27.40** | −4.7 % | 0.002 | *23.95* | 6.2 |
+| 5 | 31.20 | **30.25** | −3.0 % | 0.012 | *25.10* | 7.2 |
+| 6 | 32.88 | **32.21** | −2.0 % | 0.047 | *25.95* | 7.7 |
+| **Pooled 2–6** | | | | **< 0.001** | | |
+| 7 (not in the test) | 32.98 | 32.42 | −1.7 % | 0.15 | *26.44* | 7.7 |
+
+![Gain per day ahead](../reports/res_by_horizon.png)
+
+* **The rule is met, so days 2–7 now use the inputs.** Both members improve on every day, LightGBM more than LEAR.
+* **There is no sharp limit, but a steady decline.** Most of the gain is on days 2–4. On day 6 it is barely significant and on day 7 it is not.
+* **The relative gain is larger two days ahead (6.9 %) than one day ahead (4.6 %)**, although the wind forecast is worse. The likely reason is
+  that the latest known price is a day older and says less.
+* **The grey line shows what weather uncertainty costs.** With the TSOs' day-ahead forecasts of wind, solar and load, the day-6
+  error would be 21 % lower instead of 2 %. Much of the error a week ahead is therefore weather nobody knows yet, not something a better price model
+  would remove. German wind averages 16 GW, and our forecast six days ahead is off by almost half of that.
+* **Too low forecasts remain:** the bias is about the same as before (−8.9 on day 2, −14.6 on day 6).
+* **Day 7 is slightly flattered.** The archive goes back seven days, so for the later hours of day 7 it returns weather runs from up to 18:00 UTC
+  on the issue day, after the forecast is made. This has been so since the 2–7 day models were built and affects the figures both with and without
+  the new inputs. In hours 0–5, where the runs were known in time, the gain is 1.0 % against 1.9 % for the rest of the day. That is why day 7 was kept out of the test.
+  Days 2–6 are not affected: checked against single ECMWF runs, the archive returns the latest run at least the stated number of days old.
+* The test year has now been used for about fifteen comparisons. The live scores per horizon are the real check.
+
 ## Hydro balance in the 2–7 day models: 0.9–2.3 % lower error, live
 
 The 7-day result in [the first hydro test](#hydro-balance-instead-of-raw-reservoir-levels-not-for-day-ahead-live-for-days-27) was exploratory, so the multi-day models got their own test. Design and
@@ -115,11 +157,8 @@ worse.
 * **It comes from LightGBM** (pooled p = 0.022); LEAR is unchanged (p = 0.66). Same pattern as
   day-ahead: trees use "wetter or drier than anything in the window" safely, a linear coefficient
   extrapolates it.
-* The table [Forecasts 2–7 days ahead](results.md#forecasts-27-days-ahead) is the original run with raw levels; the column
-  *Ensemble, hydro balance* here is what the live models now do. The quantiles calibrate on each
-  horizon's stored forecasts of the last 182 days, which were made with raw levels; their errors are
-  about 2 % larger, so the intervals are marginally conservative until the window has refilled
-  (half a year).
+* The table [Forecasts 2–7 days ahead](results.md#forecasts-27-days-ahead) has since been re-run with the hydro balance and
+  the [wind and solar inputs](#wind-solar-and-german-residual-load-27-days-ahead-27--lower-error-live).
 * The 2015–2022 reservoir history is static and kept in `seed/` (17 kB), so the daily run needs no
   extra download.
 * The test year has now been used for about fourteen comparisons. The live scores per horizon on

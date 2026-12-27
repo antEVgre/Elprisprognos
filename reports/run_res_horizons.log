@@ -1,0 +1,11 @@
+h=2: ensemble 24.08 -> 22.43 (-6.9%)  bias -8.68 -> -8.91  DM -4.21 p 0.0000 | LEAR 25.39 -> 24.23  GBM 25.34 -> 23.09 | oracle 21.45 | DE wind MAE 4020 MW, solar 1417 MW
+h=3: ensemble 26.33 -> 24.89 (-5.5%)  bias -10.66 -> -10.70  DM -3.33 p 0.0009 | LEAR 27.81 -> 26.97  GBM 27.22 -> 25.08 | oracle 22.97 | DE wind MAE 4896 MW, solar 1613 MW
+h=4: ensemble 28.77 -> 27.40 (-4.7%)  bias -12.22 -> -11.32  DM -3.05 p 0.0023 | LEAR 29.86 -> 29.20  GBM 30.04 -> 27.93 | oracle 23.95 | DE wind MAE 6157 MW, solar 1909 MW
+h=5: ensemble 31.20 -> 30.25 (-3.0%)  bias -13.29 -> -12.55  DM -2.52 p 0.0118 | LEAR 32.32 -> 31.63  GBM 32.51 -> 31.11 | oracle 25.10 | DE wind MAE 7207 MW, solar 2196 MW
+h=6: ensemble 32.88 -> 32.21 (-2.0%)  bias -14.49 -> -14.56  DM -1.99 p 0.0465 | LEAR 32.92 -> 32.72  GBM 35.06 -> 33.65 | oracle 25.95 | DE wind MAE 7736 MW, solar 2372 MW
+h=7: ensemble 32.98 -> 32.42 (-1.7%)  bias -14.17 -> -14.06  DM -1.45 p 0.1482 | LEAR 33.20 -> 32.82  GBM 34.54 -> 33.83 | oracle 26.44 | DE wind MAE 7738 MW, solar 2379 MW
+
+pooled h=2..6: ens DM -3.61 p 0.0003, lear DM -2.36 p 0.0183, gbm DM -4.50 p 0.0000
+h=7: hours 0-5, runs known in time -1.0%; hours 6-23 -1.9%
+significantly worse horizons: []
+DECISION: days 2-7 get the wind/solar inputs
