@@ -3,6 +3,7 @@
 Usage (after run_spike_experiment.py and run_quarter_bands_experiment.py):
     python scripts/run_adaptive_bands_experiment.py --validation   # choose the settings
     python scripts/run_adaptive_bands_experiment.py                # test year, figure
+    python scripts/run_adaptive_bands_experiment.py --live         # follow-up on live forecasts
 
 Design, fixed before anything was run on the test year
 ------------------------------------------------------
@@ -10,7 +11,8 @@ Why: in the test year the 90 % band per quarter held 82 % of the prices in Septe
 November. The question therefore comes from the test year; the choice of settings does not.
 
 Candidates (``elprisprognos.adaptive``): shorter windows, weights that favour fresh errors, scaling by
-the recent error size, bands that track their own misses, and combinations; 31 including the live one, the combinations added after the first round of single settings.
+the recent error size, bands that track their own misses, and combinations; 31 including
+the live one. The combinations were added after a first look at the single settings on the validation year.
 The one with the lowest pinball loss for the day-ahead hours of the validation year 2024-12-15 ..
 2025-12-14 is tested. The same settings are used for every product, without tuning again.
 
@@ -29,6 +31,16 @@ Also reported, not rules: each ingredient on its own, and the coverage on restle
 
 Caveats: the point forecasts were chosen on this test year. On the validation year the LEAR member has no
 weather inputs, and days 2-7 have no validation data, so they rely on settings chosen for day-ahead.
+
+Outcome of the test year: rule 1 fails for both decisions (day-ahead -1.3 %, p = 0.17; days 2-7 +0.7 %,
+p = 0.58), rules 2 and 3 hold. The live bands are unchanged.
+
+Follow-up (``--live``), fixed 2026-12-27 with four settled live days: scaling by the recent error size *alone* was best on the test year
+(-1.5 %, p = 0.047), but choosing it there would be tuning on the test year. It gets a test of its own on live
+forecasts. It replaces the day-ahead bands if, after at least 90 settled live days, it has both a lower
+pinball loss and a monthly 90 % coverage closer to 90 % than the bands with equal weights. No significance is
+required, because 90 days are too few to show a difference of this size; the test year is the other half of
+the evidence. Nothing extra needs storing: the bands follow from the stored point forecasts and the prices.
 """
 
 from __future__ import annotations
@@ -51,6 +63,7 @@ from run_quarter_experiment import PERIODS, hourly_forecasts  # noqa: E402  (sam
 
 from elprisprognos.adaptive import Bands, bands  # noqa: E402
 from elprisprognos.data import load_matrix  # noqa: E402
+from elprisprognos.live_eval import live_only  # noqa: E402
 from elprisprognos.probabilistic import QUANTILES, dm_pinball, interval_metrics, pinball  # noqa: E402
 from elprisprognos.quarters import quarter_matrix  # noqa: E402
 from elprisprognos.spikes import dm_daily  # noqa: E402
@@ -139,9 +152,32 @@ def plot(q: dict[str, pd.DataFrame], path: Path) -> None:
     fig.savefig(path, dpi=150)
 
 
+FOLLOW_UP, FOLLOW_UP_DAYS = "error size, half-life 5", 90
+
+
+def live_check(m: pd.DataFrame) -> None:
+    """The follow-up test on day-ahead forecasts that were finished before gate closure."""
+    fc = pd.read_parquet(ROOT / "live" / "forecasts.parquet")
+    fc = fc[(fc.horizon == 1) & (fc.delivery_day <= m.index.max())]
+    days = live_only(fc).delivery_day.unique()
+    if not len(days):
+        print("no settled live days yet")
+        return
+    point = fc.pivot(index="delivery_day", columns="hour", values="point")
+    q = run(m, m, point, (min(days), max(days)), names=[LIVE, FOLLOW_UP])
+    t = table({k: v[v.delivery_day.isin(days)] for k, v in q.items()})
+    new, old = t.loc[FOLLOW_UP], t.loc[LIVE]
+    print(f"{len(days)} settled live days of {FOLLOW_UP_DAYS}\n{t.drop(columns='p_vs_live').round(3).to_string()}")
+    if len(days) >= FOLLOW_UP_DAYS:
+        print("switch:", bool(new.pinball < old.pinball and new.swing90 < old.swing90))
+
+
 def main() -> None:
     out = ROOT / "reports"
     m = load_matrix("SE3", ROOT / "data")
+    if "--live" in sys.argv:
+        live_check(m)
+        return
     hourly = hourly_forecasts(out)
     t = table(run(m, m, hourly, VALIDATION, names=list(CANDIDATES)))
     print(f"== validation, day-ahead hours ==\n{t.round(4).to_string()}", flush=True)

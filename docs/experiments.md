@@ -15,6 +15,7 @@ and the battery and 15-minute experiments in [battery.md](battery.md).
 | [Separate model for price spikes](#a-separate-model-for-price-spikes-the-probability-is-live-the-price-correction-is-not) | Better spike risk, p = 0.023; price forecast not significantly better, p = 0.24 | Risk only |
 | [Fresher weather run](#fresher-weather-run-real-but-not-significant-on-its-own-not-live) | MAE 17.44 → 17.15, p = 0.064 | No, being tested on live data |
 | [Reservoirs compared with normal, day-ahead](#hydro-balance-instead-of-raw-reservoir-levels-not-for-day-ahead-live-for-days-27) | MAE 17.39 → 17.26, p = 0.22 | No |
+| [Faster uncertainty bands](#faster-uncertainty-bands-steadier-coverage-but-not-a-better-score-not-live) | Coverage much steadier from month to month, but pinball loss only 1.3 % lower, p = 0.17 | No, a simpler variant is being tested on live data |
 | [Gas price](#gas-price-ttf-as-an-input-no-gain) | MAE 18.28 → 18.22, p = 0.40 | No |
 | [Transmission outages](#transmission-outages-around-se3-no-gain-not-live) | MAE 17.39 → 17.41, p = 0.86 | No |
 | [Flow-based capacity limits](#follow-up-the-flow-based-domain-itself-jao-worse-not-live) | MAE 17.39 → 17.82, worse | No |
@@ -123,6 +124,43 @@ gives p < 0.05 and no single day is significantly worse.
   the new inputs. In hours 0–5, where the runs were known in time, the gain is 1.0 % against 1.9 % for the rest of the day. That is why day 7 was kept out of the test.
   Days 2–6 are not affected: checked against single ECMWF runs, the archive returns the latest run at least the stated number of days old.
 * The test year has now been used for about fifteen comparisons. The live scores per horizon are the real check.
+
+## Faster uncertainty bands: steadier coverage, but not a better score (not live)
+
+The bands are quantiles of the forecast's own errors over the last 182 days, all weighted the same, so they follow a change in
+volatility slowly. In September 2026 the 90 % band per quarter held 82 % of the prices, in November 98 %. Can bands that react faster
+do better? The point forecast is not touched ([`adaptive.py`](../src/elprisprognos/adaptive.py),
+[`scripts/run_adaptive_bands_experiment.py`](../scripts/run_adaptive_bands_experiment.py)).
+
+**Four ideas and their combinations**, 31 settings in all, compared on the validation year only: shorter windows; fresh errors count
+more; every error is divided by the typical error size when it was made and multiplied by today's; and bands that correct
+themselves when they miss too often (adaptive conformal inference, Gibbs & Candès 2021). The lowest pinball loss came from combining
+the second and third: weights that halve every 30 days, and an error size averaged with a half-life of 5 days (5.41 against 5.55).
+
+**Rules fixed and committed before the test run:** lower pinball loss with p < 0.05, monthly 90 % coverage closer to 90 %, and honest
+coverage overall. One decision for day-ahead, one for days 2–7.
+
+| Test period | Pinball, live → faster | DM p | Coverage of the 90 % band | Mean distance of its monthly coverage from 90 % |
+|---|---|---|---|---|
+| Day-ahead, hours (test year) | 6.57 → **6.49** | 0.17 | 88.0 → 88.7 % | 5.6 → **2.6** points |
+| Day-ahead, quarters (June–December) | **7.86** → 7.88 | 0.74 | 88.5 → 90.0 % | 5.2 → **1.9** points |
+| Days 2–7, mean | **10.37** → 10.44 | 0.58 | 86.5 → 87.9 % | 7.3 → **5.8** points |
+
+![Faster bands](../reports/adaptive_bands.png)
+
+* **The rule on the score fails, so the live bands are unchanged.** The coverage rules hold for every product.
+* **The coverage problem itself is largely solved.** Per quarter, September goes from 82 to 90 % and November from 98 to 93 %. Per hour, coverage
+  is closer to 90 % in 12 of 13 months. The bands are on average within 6 % as wide as before, but the width is spent at other times: narrower in
+  February and December, when the old window still remembered large errors, wider in April–May and August–October.
+* **Why the score hardly moves.** The pinball loss averages 19 quantiles and is dominated by the size of the point forecast's errors, which
+  no band can change. The gain is on calm days (−7 % in the calmest quarter of days, though coverage there falls to 85 %); on the most
+  restless days the score is 1 % worse.
+* **Weighting fresh errors is what disappoints.** It gave the most on validation and little on the test year, and it is somewhat worse on days 5–7,
+  where a few recent errors say little about next week. Bands that correct their own misses are significantly worse for days 2–7 (p = 0.007).
+* **Scaling by the error size alone was best on the test year** (hours 6.47, −1.5 %, p = 0.047; monthly distance 2.8 points). Choosing it now would be tuning
+  on the test year, so it gets a test on [live forecasts](live.md#follow-up-faster-uncertainty-bands).
+* The question came from the test year, which makes the improvement in coverage there somewhat less surprising. The validation year,
+  where the settings were chosen, shows the same (3.8 → 2.1 points).
 
 ## Hydro balance in the 2–7 day models: 0.9–2.3 % lower error, live
 

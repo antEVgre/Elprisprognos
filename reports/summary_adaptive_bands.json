@@ -1,0 +1,1088 @@
+{
+  "chosen": "weighted 30 + error size 5",
+  "validation": {
+    "182 days, equal weights (live)": {
+      "pinball": 5.5478,
+      "cover50": 0.4989,
+      "width50": 23.0121,
+      "cover90": 0.8929,
+      "width90": 65.9801,
+      "swing90": 0.0375,
+      "swing50": 0.0633,
+      "jump": 20.292,
+      "p_vs_live": null
+    },
+    "last 30 days": {
+      "pinball": 5.5096,
+      "cover50": 0.4732,
+      "width50": 21.6171,
+      "cover90": 0.846,
+      "width90": 57.1634,
+      "swing90": 0.0524,
+      "swing50": 0.0467,
+      "jump": 19.9585,
+      "p_vs_live": 0.4894
+    },
+    "last 60 days": {
+      "pinball": 5.487,
+      "cover50": 0.4924,
+      "width50": 22.7567,
+      "cover90": 0.8753,
+      "width90": 62.0954,
+      "swing90": 0.0462,
+      "swing50": 0.0636,
+      "jump": 19.1513,
+      "p_vs_live": 0.116
+    },
+    "last 90 days": {
+      "pinball": 5.4839,
+      "cover50": 0.497,
+      "width50": 22.8899,
+      "cover90": 0.8825,
+      "width90": 63.8522,
+      "swing90": 0.0396,
+      "swing50": 0.0654,
+      "jump": 20.0609,
+      "p_vs_live": 0.051
+    },
+    "last 120 days": {
+      "pinball": 5.5125,
+      "cover50": 0.4943,
+      "width50": 22.9214,
+      "cover90": 0.8852,
+      "width90": 64.7455,
+      "swing90": 0.0364,
+      "swing50": 0.059,
+      "jump": 19.7061,
+      "p_vs_live": 0.1841
+    },
+    "weighted, half-life 5": {
+      "pinball": 5.5886,
+      "cover50": 0.4769,
+      "width50": 22.4222,
+      "cover90": 0.8406,
+      "width90": 57.526,
+      "swing90": 0.0562,
+      "swing50": 0.0305,
+      "jump": 20.2486,
+      "p_vs_live": 0.5732
+    },
+    "weighted, half-life 10": {
+      "pinball": 5.4559,
+      "cover50": 0.4946,
+      "width50": 22.5826,
+      "cover90": 0.871,
+      "width90": 61.787,
+      "swing90": 0.031,
+      "swing50": 0.0358,
+      "jump": 20.2629,
+      "p_vs_live": 0.109
+    },
+    "weighted, half-life 15": {
+      "pinball": 5.4301,
+      "cover50": 0.5009,
+      "width50": 22.8193,
+      "cover90": 0.8811,
+      "width90": 63.2362,
+      "swing90": 0.0332,
+      "swing50": 0.0413,
+      "jump": 20.0449,
+      "p_vs_live": 0.0142
+    },
+    "weighted, half-life 30": {
+      "pinball": 5.4365,
+      "cover50": 0.5059,
+      "width50": 23.1953,
+      "cover90": 0.8911,
+      "width90": 65.1276,
+      "swing90": 0.0353,
+      "swing50": 0.0534,
+      "jump": 20.2006,
+      "p_vs_live": 0.0006
+    },
+    "weighted, half-life 60": {
+      "pinball": 5.473,
+      "cover50": 0.5043,
+      "width50": 23.1981,
+      "cover90": 0.8951,
+      "width90": 65.9427,
+      "swing90": 0.0346,
+      "swing50": 0.0586,
+      "jump": 20.1822,
+      "p_vs_live": 0.0001
+    },
+    "weighted, half-life 120": {
+      "pinball": 5.5051,
+      "cover50": 0.5014,
+      "width50": 23.0996,
+      "cover90": 0.8944,
+      "width90": 66.1127,
+      "swing90": 0.0366,
+      "swing50": 0.0604,
+      "jump": 20.1975,
+      "p_vs_live": 0.0001
+    },
+    "error size, half-life 5": {
+      "pinball": 5.5068,
+      "cover50": 0.4772,
+      "width50": 22.1018,
+      "cover90": 0.8862,
+      "width90": 63.5902,
+      "swing90": 0.0229,
+      "swing50": 0.0308,
+      "jump": 20.9762,
+      "p_vs_live": 0.0813
+    },
+    "error size, half-life 10": {
+      "pinball": 5.5161,
+      "cover50": 0.4809,
+      "width50": 22.2216,
+      "cover90": 0.8902,
+      "width90": 63.5559,
+      "swing90": 0.0271,
+      "swing50": 0.0372,
+      "jump": 20.0544,
+      "p_vs_live": 0.1205
+    },
+    "error size, half-life 20": {
+      "pinball": 5.5346,
+      "cover50": 0.4887,
+      "width50": 22.4974,
+      "cover90": 0.8894,
+      "width90": 64.713,
+      "swing90": 0.036,
+      "swing50": 0.0508,
+      "jump": 19.4825,
+      "p_vs_live": 0.4108
+    },
+    "error size, half-life 40": {
+      "pinball": 5.5494,
+      "cover50": 0.4962,
+      "width50": 22.805,
+      "cover90": 0.8932,
+      "width90": 65.8066,
+      "swing90": 0.0381,
+      "swing50": 0.0602,
+      "jump": 19.9299,
+      "p_vs_live": 0.9009
+    },
+    "tracked, step 0.01": {
+      "pinball": 5.5329,
+      "cover50": 0.5154,
+      "width50": 24.4979,
+      "cover90": 0.9119,
+      "width90": 70.3384,
+      "swing90": 0.0355,
+      "swing50": 0.0609,
+      "jump": 19.8417,
+      "p_vs_live": 0.5873
+    },
+    "tracked, step 0.02": {
+      "pinball": 5.5111,
+      "cover50": 0.51,
+      "width50": 24.4796,
+      "cover90": 0.9087,
+      "width90": 69.0455,
+      "swing90": 0.0329,
+      "swing50": 0.0579,
+      "jump": 19.9082,
+      "p_vs_live": 0.296
+    },
+    "tracked, step 0.05": {
+      "pinball": 5.4936,
+      "cover50": 0.5031,
+      "width50": 23.7974,
+      "cover90": 0.9037,
+      "width90": 67.7209,
+      "swing90": 0.0268,
+      "swing50": 0.0443,
+      "jump": 19.8441,
+      "p_vs_live": 0.2428
+    },
+    "tracked, step 0.1": {
+      "pinball": 5.5212,
+      "cover50": 0.5013,
+      "width50": 23.7635,
+      "cover90": 0.9005,
+      "width90": 68.291,
+      "swing90": 0.0238,
+      "swing50": 0.0314,
+      "jump": 21.2929,
+      "p_vs_live": 0.65
+    },
+    "weighted 15 + tracked 0.02": {
+      "pinball": 5.4559,
+      "cover50": 0.5025,
+      "width50": 23.1129,
+      "cover90": 0.9033,
+      "width90": 69.4184,
+      "swing90": 0.0286,
+      "swing50": 0.0381,
+      "jump": 19.9362,
+      "p_vs_live": 0.1128
+    },
+    "weighted 15 + tracked 0.05": {
+      "pinball": 5.4845,
+      "cover50": 0.5006,
+      "width50": 23.2536,
+      "cover90": 0.9005,
+      "width90": 68.7294,
+      "swing90": 0.0211,
+      "swing50": 0.0311,
+      "jump": 20.2027,
+      "p_vs_live": 0.3448
+    },
+    "weighted 30 + tracked 0.02": {
+      "pinball": 5.4452,
+      "cover50": 0.5055,
+      "width50": 23.6109,
+      "cover90": 0.9056,
+      "width90": 69.2319,
+      "swing90": 0.0339,
+      "swing50": 0.0496,
+      "jump": 20.1083,
+      "p_vs_live": 0.0322
+    },
+    "weighted 30 + tracked 0.05": {
+      "pinball": 5.4577,
+      "cover50": 0.5006,
+      "width50": 23.3547,
+      "cover90": 0.9022,
+      "width90": 67.6305,
+      "swing90": 0.0241,
+      "swing50": 0.0374,
+      "jump": 20.2945,
+      "p_vs_live": 0.1193
+    },
+    "weighted 60 + tracked 0.02": {
+      "pinball": 5.4646,
+      "cover50": 0.5072,
+      "width50": 24.0617,
+      "cover90": 0.9071,
+      "width90": 69.0856,
+      "swing90": 0.0351,
+      "swing50": 0.0544,
+      "jump": 19.887,
+      "p_vs_live": 0.0474
+    },
+    "weighted 60 + tracked 0.05": {
+      "pinball": 5.4625,
+      "cover50": 0.5017,
+      "width50": 23.5359,
+      "cover90": 0.9029,
+      "width90": 66.8735,
+      "swing90": 0.0267,
+      "swing50": 0.0421,
+      "jump": 20.239,
+      "p_vs_live": 0.1017
+    },
+    "weighted 15 + error size 5": {
+      "pinball": 5.4283,
+      "cover50": 0.4893,
+      "width50": 22.4185,
+      "cover90": 0.8773,
+      "width90": 62.3173,
+      "swing90": 0.0243,
+      "swing50": 0.0228,
+      "jump": 21.3673,
+      "p_vs_live": 0.0284
+    },
+    "weighted 15 + error size 10": {
+      "pinball": 5.4267,
+      "cover50": 0.4925,
+      "width50": 22.4018,
+      "cover90": 0.8749,
+      "width90": 62.1404,
+      "swing90": 0.0274,
+      "swing50": 0.0271,
+      "jump": 20.9015,
+      "p_vs_live": 0.0235
+    },
+    "weighted 30 + error size 5": {
+      "pinball": 5.4132,
+      "cover50": 0.4914,
+      "width50": 22.4461,
+      "cover90": 0.886,
+      "width90": 63.0467,
+      "swing90": 0.0214,
+      "swing50": 0.0287,
+      "jump": 21.0012,
+      "p_vs_live": 0.0013
+    },
+    "weighted 30 + error size 10": {
+      "pinball": 5.418,
+      "cover50": 0.4898,
+      "width50": 22.4792,
+      "cover90": 0.8874,
+      "width90": 63.1133,
+      "swing90": 0.0226,
+      "swing50": 0.035,
+      "jump": 20.9168,
+      "p_vs_live": 0.0013
+    },
+    "weighted 60 + error size 5": {
+      "pinball": 5.4397,
+      "cover50": 0.487,
+      "width50": 22.3383,
+      "cover90": 0.887,
+      "width90": 63.4389,
+      "swing90": 0.0222,
+      "swing50": 0.0294,
+      "jump": 20.8355,
+      "p_vs_live": 0.0009
+    },
+    "weighted 60 + error size 10": {
+      "pinball": 5.4464,
+      "cover50": 0.489,
+      "width50": 22.4243,
+      "cover90": 0.8905,
+      "width90": 63.5488,
+      "swing90": 0.0236,
+      "swing50": 0.0349,
+      "jump": 20.5421,
+      "p_vs_live": 0.0009
+    }
+  },
+  "restlessness": {
+    "0": {
+      "182 days, equal weights (live): cover90": 0.8963,
+      "182 days, equal weights (live): pinball": 5.2727,
+      "weighted 30 + error size 5: cover90": 0.8542,
+      "weighted 30 + error size 5: pinball": 4.8972
+    },
+    "1": {
+      "182 days, equal weights (live): cover90": 0.8388,
+      "182 days, equal weights (live): pinball": 5.6493,
+      "weighted 30 + error size 5: cover90": 0.8782,
+      "weighted 30 + error size 5: pinball": 5.5428
+    },
+    "2": {
+      "182 days, equal weights (live): cover90": 0.9002,
+      "182 days, equal weights (live): pinball": 7.0121,
+      "weighted 30 + error size 5: cover90": 0.9089,
+      "weighted 30 + error size 5: pinball": 7.0573
+    },
+    "3": {
+      "182 days, equal weights (live): cover90": 0.8851,
+      "182 days, equal weights (live): pinball": 8.3655,
+      "weighted 30 + error size 5: cover90": 0.9071,
+      "weighted 30 + error size 5: pinball": 8.4763
+    }
+  },
+  "test": {
+    "hours": {
+      "182 days, equal weights (live)": {
+        "pinball": 6.5713,
+        "cover50": 0.4904,
+        "width50": 28.8519,
+        "cover90": 0.8801,
+        "width90": 81.8527,
+        "swing90": 0.0564,
+        "swing50": 0.0889,
+        "jump": 17.9988,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 6.5816,
+        "cover50": 0.4886,
+        "width50": 28.8075,
+        "cover90": 0.8779,
+        "width90": 79.7608,
+        "swing90": 0.0572,
+        "swing50": 0.0831,
+        "jump": 17.2291,
+        "p_vs_live": 0.7491
+      },
+      "weighted, half-life 30": {
+        "pinball": 6.527,
+        "cover50": 0.4967,
+        "width50": 28.8115,
+        "cover90": 0.8862,
+        "width90": 81.2101,
+        "swing90": 0.05,
+        "swing50": 0.0691,
+        "jump": 18.3039,
+        "p_vs_live": 0.2219
+      },
+      "error size, half-life 5": {
+        "pinball": 6.4705,
+        "cover50": 0.5003,
+        "width50": 28.9781,
+        "cover90": 0.89,
+        "width90": 78.7699,
+        "swing90": 0.0275,
+        "swing50": 0.0394,
+        "jump": 18.204,
+        "p_vs_live": 0.0472
+      },
+      "tracked, step 0.05": {
+        "pinball": 6.5616,
+        "cover50": 0.5006,
+        "width50": 29.4319,
+        "cover90": 0.8991,
+        "width90": 85.3503,
+        "swing90": 0.0325,
+        "swing50": 0.0475,
+        "jump": 17.77,
+        "p_vs_live": 0.8613
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 6.489,
+        "cover50": 0.4947,
+        "width50": 28.7241,
+        "cover90": 0.887,
+        "width90": 77.4458,
+        "swing90": 0.0261,
+        "swing50": 0.0386,
+        "jump": 18.2245,
+        "p_vs_live": 0.1683
+      }
+    },
+    "quarters": {
+      "182 days, equal weights (live)": {
+        "pinball": 7.8638,
+        "cover50": 0.4634,
+        "width50": 32.7326,
+        "cover90": 0.8851,
+        "width90": 95.7558,
+        "swing90": 0.0515,
+        "swing50": 0.076,
+        "jump": 17.4499,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 7.9331,
+        "cover50": 0.4989,
+        "width50": 35.614,
+        "cover90": 0.8942,
+        "width90": 100.0395,
+        "swing90": 0.0519,
+        "swing50": 0.0871,
+        "jump": 16.8729,
+        "p_vs_live": 0.0106
+      },
+      "weighted, half-life 30": {
+        "pinball": 7.8891,
+        "cover50": 0.4995,
+        "width50": 35.3318,
+        "cover90": 0.8992,
+        "width90": 99.6936,
+        "swing90": 0.0429,
+        "swing50": 0.0605,
+        "jump": 16.9506,
+        "p_vs_live": 0.4382
+      },
+      "error size, half-life 5": {
+        "pinball": 7.853,
+        "cover50": 0.5106,
+        "width50": 35.1846,
+        "cover90": 0.9104,
+        "width90": 100.3891,
+        "swing90": 0.0163,
+        "swing50": 0.0304,
+        "jump": 18.3792,
+        "p_vs_live": 0.8043
+      },
+      "tracked, step 0.05": {
+        "pinball": 7.9373,
+        "cover50": 0.517,
+        "width50": 36.7801,
+        "cover90": 0.9136,
+        "width90": 103.6927,
+        "swing90": 0.0223,
+        "swing50": 0.0378,
+        "jump": 17.4904,
+        "p_vs_live": 0.1675
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 7.8794,
+        "cover50": 0.5021,
+        "width50": 34.9637,
+        "cover90": 0.9001,
+        "width90": 97.9315,
+        "swing90": 0.0188,
+        "swing50": 0.0362,
+        "jump": 18.2758,
+        "p_vs_live": 0.742
+      }
+    },
+    "day 2": {
+      "182 days, equal weights (live)": {
+        "pinball": 8.3087,
+        "cover50": 0.4755,
+        "width50": 37.4608,
+        "cover90": 0.8671,
+        "width90": 96.5067,
+        "swing90": 0.0685,
+        "swing50": 0.1124,
+        "jump": 17.0624,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 8.3001,
+        "cover50": 0.4814,
+        "width50": 37.493,
+        "cover90": 0.8683,
+        "width90": 94.5626,
+        "swing90": 0.0614,
+        "swing50": 0.0918,
+        "jump": 16.8201,
+        "p_vs_live": 0.8856
+      },
+      "weighted, half-life 30": {
+        "pinball": 8.2409,
+        "cover50": 0.4895,
+        "width50": 37.9201,
+        "cover90": 0.8764,
+        "width90": 96.7554,
+        "swing90": 0.052,
+        "swing50": 0.0697,
+        "jump": 16.8868,
+        "p_vs_live": 0.3521
+      },
+      "error size, half-life 5": {
+        "pinball": 8.1404,
+        "cover50": 0.5034,
+        "width50": 39.3718,
+        "cover90": 0.8924,
+        "width90": 100.5578,
+        "swing90": 0.04,
+        "swing50": 0.0528,
+        "jump": 18.3826,
+        "p_vs_live": 0.0388
+      },
+      "tracked, step 0.05": {
+        "pinball": 8.3426,
+        "cover50": 0.4989,
+        "width50": 38.7979,
+        "cover90": 0.8885,
+        "width90": 101.7845,
+        "swing90": 0.0337,
+        "swing50": 0.0481,
+        "jump": 17.6458,
+        "p_vs_live": 0.7747
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 8.1754,
+        "cover50": 0.4974,
+        "width50": 38.6378,
+        "cover90": 0.8912,
+        "width90": 98.4247,
+        "swing90": 0.0365,
+        "swing50": 0.0456,
+        "jump": 18.2804,
+        "p_vs_live": 0.1438
+      }
+    },
+    "day 3": {
+      "182 days, equal weights (live)": {
+        "pinball": 9.1533,
+        "cover50": 0.4803,
+        "width50": 40.9279,
+        "cover90": 0.8684,
+        "width90": 106.7158,
+        "swing90": 0.068,
+        "swing50": 0.1135,
+        "jump": 17.0977,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 9.1275,
+        "cover50": 0.4926,
+        "width50": 41.3439,
+        "cover90": 0.8687,
+        "width90": 103.8124,
+        "swing90": 0.0645,
+        "swing50": 0.1107,
+        "jump": 17.4123,
+        "p_vs_live": 0.7384
+      },
+      "weighted, half-life 30": {
+        "pinball": 9.0828,
+        "cover50": 0.4961,
+        "width50": 41.2523,
+        "cover90": 0.8765,
+        "width90": 105.802,
+        "swing90": 0.0522,
+        "swing50": 0.0757,
+        "jump": 17.4135,
+        "p_vs_live": 0.3997
+      },
+      "error size, half-life 5": {
+        "pinball": 8.941,
+        "cover50": 0.5121,
+        "width50": 42.4295,
+        "cover90": 0.891,
+        "width90": 111.3522,
+        "swing90": 0.0501,
+        "swing50": 0.0624,
+        "jump": 18.9915,
+        "p_vs_live": 0.0591
+      },
+      "tracked, step 0.05": {
+        "pinball": 9.2606,
+        "cover50": 0.5043,
+        "width50": 43.4938,
+        "cover90": 0.8873,
+        "width90": 111.23,
+        "swing90": 0.0434,
+        "swing50": 0.0627,
+        "jump": 17.4647,
+        "p_vs_live": 0.4961
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 8.9853,
+        "cover50": 0.5038,
+        "width50": 41.6811,
+        "cover90": 0.8879,
+        "width90": 108.7013,
+        "swing90": 0.0496,
+        "swing50": 0.0559,
+        "jump": 19.5346,
+        "p_vs_live": 0.1962
+      }
+    },
+    "day 4": {
+      "182 days, equal weights (live)": {
+        "pinball": 10.1828,
+        "cover50": 0.4879,
+        "width50": 46.367,
+        "cover90": 0.8647,
+        "width90": 121.075,
+        "swing90": 0.0744,
+        "swing50": 0.1266,
+        "jump": 16.433,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 10.1499,
+        "cover50": 0.4925,
+        "width50": 46.453,
+        "cover90": 0.862,
+        "width90": 116.668,
+        "swing90": 0.0684,
+        "swing50": 0.1033,
+        "jump": 16.6894,
+        "p_vs_live": 0.7178
+      },
+      "weighted, half-life 30": {
+        "pinball": 10.1625,
+        "cover50": 0.4959,
+        "width50": 46.4875,
+        "cover90": 0.865,
+        "width90": 119.0605,
+        "swing90": 0.0627,
+        "swing50": 0.078,
+        "jump": 16.5669,
+        "p_vs_live": 0.8302
+      },
+      "error size, half-life 5": {
+        "pinball": 10.0465,
+        "cover50": 0.5105,
+        "width50": 47.856,
+        "cover90": 0.8902,
+        "width90": 129.4006,
+        "swing90": 0.0574,
+        "swing50": 0.0723,
+        "jump": 17.9838,
+        "p_vs_live": 0.2858
+      },
+      "tracked, step 0.05": {
+        "pinball": 10.5285,
+        "cover50": 0.5016,
+        "width50": 50.1505,
+        "cover90": 0.8832,
+        "width90": 126.207,
+        "swing90": 0.0456,
+        "swing50": 0.0676,
+        "jump": 15.9269,
+        "p_vs_live": 0.0657
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 10.1547,
+        "cover50": 0.5024,
+        "width50": 47.3064,
+        "cover90": 0.8838,
+        "width90": 126.2514,
+        "swing90": 0.0532,
+        "swing50": 0.0557,
+        "jump": 18.325,
+        "p_vs_live": 0.847
+      }
+    },
+    "day 5": {
+      "182 days, equal weights (live)": {
+        "pinball": 11.132,
+        "cover50": 0.4862,
+        "width50": 49.5318,
+        "cover90": 0.8583,
+        "width90": 129.3556,
+        "swing90": 0.0801,
+        "swing50": 0.1163,
+        "jump": 14.8181,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 11.2017,
+        "cover50": 0.4848,
+        "width50": 49.7461,
+        "cover90": 0.862,
+        "width90": 125.1077,
+        "swing90": 0.0701,
+        "swing50": 0.0985,
+        "jump": 14.2406,
+        "p_vs_live": 0.4584
+      },
+      "weighted, half-life 30": {
+        "pinball": 11.2736,
+        "cover50": 0.487,
+        "width50": 50.4998,
+        "cover90": 0.8642,
+        "width90": 128.3037,
+        "swing90": 0.0652,
+        "swing50": 0.0834,
+        "jump": 14.6469,
+        "p_vs_live": 0.2693
+      },
+      "error size, half-life 5": {
+        "pinball": 11.1518,
+        "cover50": 0.511,
+        "width50": 52.9236,
+        "cover90": 0.8846,
+        "width90": 145.1881,
+        "swing90": 0.0694,
+        "swing50": 0.0708,
+        "jump": 15.2803,
+        "p_vs_live": 0.8805
+      },
+      "tracked, step 0.05": {
+        "pinball": 11.8762,
+        "cover50": 0.4995,
+        "width50": 55.6516,
+        "cover90": 0.8631,
+        "width90": 132.5994,
+        "swing90": 0.0589,
+        "swing50": 0.0663,
+        "jump": 14.2718,
+        "p_vs_live": 0.0069
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 11.3776,
+        "cover50": 0.4886,
+        "width50": 52.2965,
+        "cover90": 0.8742,
+        "width90": 140.8098,
+        "swing90": 0.0623,
+        "swing50": 0.0637,
+        "jump": 14.9376,
+        "p_vs_live": 0.1447
+      }
+    },
+    "day 6": {
+      "182 days, equal weights (live)": {
+        "pinball": 11.6961,
+        "cover50": 0.4795,
+        "width50": 52.5773,
+        "cover90": 0.8645,
+        "width90": 133.8309,
+        "swing90": 0.0717,
+        "swing50": 0.0914,
+        "jump": 13.6531,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 11.8361,
+        "cover50": 0.4791,
+        "width50": 52.0638,
+        "cover90": 0.8566,
+        "width90": 130.2978,
+        "swing90": 0.068,
+        "swing50": 0.0877,
+        "jump": 13.5868,
+        "p_vs_live": 0.1689
+      },
+      "weighted, half-life 30": {
+        "pinball": 11.9573,
+        "cover50": 0.4832,
+        "width50": 53.1331,
+        "cover90": 0.8553,
+        "width90": 132.4124,
+        "swing90": 0.0677,
+        "swing50": 0.0715,
+        "jump": 13.262,
+        "p_vs_live": 0.0679
+      },
+      "error size, half-life 5": {
+        "pinball": 11.6639,
+        "cover50": 0.5029,
+        "width50": 56.4504,
+        "cover90": 0.8805,
+        "width90": 148.8618,
+        "swing90": 0.0686,
+        "swing50": 0.0692,
+        "jump": 14.4846,
+        "p_vs_live": 0.8164
+      },
+      "tracked, step 0.05": {
+        "pinball": 12.7231,
+        "cover50": 0.4975,
+        "width50": 60.1504,
+        "cover90": 0.8631,
+        "width90": 140.7141,
+        "swing90": 0.0627,
+        "swing50": 0.0594,
+        "jump": 13.0086,
+        "p_vs_live": 0.0012
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 11.9275,
+        "cover50": 0.4902,
+        "width50": 55.397,
+        "cover90": 0.8699,
+        "width90": 144.0561,
+        "swing90": 0.069,
+        "swing50": 0.0662,
+        "jump": 15.2293,
+        "p_vs_live": 0.1653
+      }
+    },
+    "day 7": {
+      "182 days, equal weights (live)": {
+        "pinball": 11.7324,
+        "cover50": 0.4834,
+        "width50": 53.0787,
+        "cover90": 0.8682,
+        "width90": 136.0585,
+        "swing90": 0.073,
+        "swing50": 0.0956,
+        "jump": 14.6639,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 11.9025,
+        "cover50": 0.4797,
+        "width50": 52.5189,
+        "cover90": 0.8608,
+        "width90": 132.6115,
+        "swing90": 0.0693,
+        "swing50": 0.0939,
+        "jump": 14.1121,
+        "p_vs_live": 0.1235
+      },
+      "weighted, half-life 30": {
+        "pinball": 12.0112,
+        "cover50": 0.4804,
+        "width50": 53.3355,
+        "cover90": 0.8632,
+        "width90": 133.936,
+        "swing90": 0.0655,
+        "swing50": 0.0815,
+        "jump": 14.0893,
+        "p_vs_live": 0.0778
+      },
+      "error size, half-life 5": {
+        "pinball": 11.7491,
+        "cover50": 0.5026,
+        "width50": 56.9709,
+        "cover90": 0.8821,
+        "width90": 150.4407,
+        "swing90": 0.0721,
+        "swing50": 0.0717,
+        "jump": 15.1208,
+        "p_vs_live": 0.8833
+      },
+      "tracked, step 0.05": {
+        "pinball": 12.8616,
+        "cover50": 0.4961,
+        "width50": 59.1858,
+        "cover90": 0.8678,
+        "width90": 143.8837,
+        "swing90": 0.058,
+        "swing50": 0.0729,
+        "jump": 13.8422,
+        "p_vs_live": 0.0016
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 11.9999,
+        "cover50": 0.4849,
+        "width50": 55.2132,
+        "cover90": 0.8691,
+        "width90": 146.2955,
+        "swing90": 0.0745,
+        "swing50": 0.0807,
+        "jump": 15.0922,
+        "p_vs_live": 0.0871
+      }
+    },
+    "days 2-7": {
+      "182 days, equal weights (live)": {
+        "pinball": 10.3675,
+        "cover50": 0.4821,
+        "width50": 46.6573,
+        "cover90": 0.8652,
+        "width90": 120.5904,
+        "swing90": 0.0726,
+        "swing50": 0.1093,
+        "jump": 15.6214,
+        "p_vs_live": null
+      },
+      "last 90 days": {
+        "pinball": 10.4196,
+        "cover50": 0.485,
+        "width50": 46.6031,
+        "cover90": 0.8631,
+        "width90": 117.1767,
+        "swing90": 0.0669,
+        "swing50": 0.0976,
+        "jump": 15.4769,
+        "p_vs_live": 0.5132
+      },
+      "weighted, half-life 30": {
+        "pinball": 10.4547,
+        "cover50": 0.4887,
+        "width50": 47.1047,
+        "cover90": 0.8667,
+        "width90": 119.3783,
+        "swing90": 0.0609,
+        "swing50": 0.0766,
+        "jump": 15.4776,
+        "p_vs_live": 0.4017
+      },
+      "error size, half-life 5": {
+        "pinball": 10.2821,
+        "cover50": 0.5071,
+        "width50": 49.3337,
+        "cover90": 0.8868,
+        "width90": 130.9669,
+        "swing90": 0.0596,
+        "swing50": 0.0665,
+        "jump": 16.7073,
+        "p_vs_live": 0.4046
+      },
+      "tracked, step 0.05": {
+        "pinball": 10.9321,
+        "cover50": 0.4997,
+        "width50": 51.2383,
+        "cover90": 0.8755,
+        "width90": 126.0698,
+        "swing90": 0.0504,
+        "swing50": 0.0628,
+        "jump": 15.36,
+        "p_vs_live": 0.0072
+      },
+      "weighted 30 + error size 5": {
+        "pinball": 10.4367,
+        "cover50": 0.4945,
+        "width50": 48.422,
+        "cover90": 0.8793,
+        "width90": 127.4231,
+        "swing90": 0.0575,
+        "swing50": 0.0613,
+        "jump": 16.8998,
+        "p_vs_live": 0.5805
+      }
+    }
+  },
+  "months": {
+    "hours": {
+      "2025-12": {
+        "182 days, equal weights (live)": 0.841,
+        "weighted 30 + error size 5": 0.846
+      },
+      "2026-01": {
+        "182 days, equal weights (live)": 0.944,
+        "weighted 30 + error size 5": 0.938
+      },
+      "2026-02": {
+        "182 days, equal weights (live)": 0.985,
+        "weighted 30 + error size 5": 0.851
+      },
+      "2026-03": {
+        "182 days, equal weights (live)": 0.872,
+        "weighted 30 + error size 5": 0.862
+      },
+      "2026-04": {
+        "182 days, equal weights (live)": 0.8,
+        "weighted 30 + error size 5": 0.878
+      },
+      "2026-05": {
+        "182 days, equal weights (live)": 0.879,
+        "weighted 30 + error size 5": 0.906
+      },
+      "2026-06": {
+        "182 days, equal weights (live)": 0.865,
+        "weighted 30 + error size 5": 0.893
+      },
+      "2026-07": {
+        "182 days, equal weights (live)": 0.867,
+        "weighted 30 + error size 5": 0.87
+      },
+      "2026-08": {
+        "182 days, equal weights (live)": 0.851,
+        "weighted 30 + error size 5": 0.903
+      },
+      "2026-09": {
+        "182 days, equal weights (live)": 0.808,
+        "weighted 30 + error size 5": 0.883
+      },
+      "2026-10": {
+        "182 days, equal weights (live)": 0.835,
+        "weighted 30 + error size 5": 0.879
+      },
+      "2026-11": {
+        "182 days, equal weights (live)": 0.974,
+        "weighted 30 + error size 5": 0.922
+      },
+      "2026-12": {
+        "182 days, equal weights (live)": 0.949,
+        "weighted 30 + error size 5": 0.869
+      }
+    },
+    "quarters": {
+      "2026-06": {
+        "182 days, equal weights (live)": 0.914,
+        "weighted 30 + error size 5": 0.941
+      },
+      "2026-07": {
+        "182 days, equal weights (live)": 0.875,
+        "weighted 30 + error size 5": 0.871
+      },
+      "2026-08": {
+        "182 days, equal weights (live)": 0.854,
+        "weighted 30 + error size 5": 0.902
+      },
+      "2026-09": {
+        "182 days, equal weights (live)": 0.823,
+        "weighted 30 + error size 5": 0.896
+      },
+      "2026-10": {
+        "182 days, equal weights (live)": 0.844,
+        "weighted 30 + error size 5": 0.89
+      },
+      "2026-11": {
+        "182 days, equal weights (live)": 0.978,
+        "weighted 30 + error size 5": 0.928
+      },
+      "2026-12": {
+        "182 days, equal weights (live)": 0.964,
+        "weighted 30 + error size 5": 0.883
+      }
+    }
+  },
+  "rules": {
+    "day-ahead, hours": {
+      "lower_pinball": false,
+      "steadier_coverage": true,
+      "honest_coverage": true
+    },
+    "days 2-7": {
+      "lower_pinball": false,
+      "steadier_coverage": true,
+      "honest_coverage": true
+    },
+    "day-ahead, quarters": {
+      "lower_pinball": false,
+      "steadier_coverage": true
+    }
+  }
+}

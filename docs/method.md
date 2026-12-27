@@ -73,6 +73,7 @@ python scripts/plot_overview.py         # the figure at the top of the README
 python scripts/run_battery_value.py     # what the forecast is worth to a battery (after the spike experiment)
 python scripts/run_quarter_experiment.py  # 15-minute forecast (~2 min, after the spike experiment)
 python scripts/run_quarter_bands_experiment.py  # 15-minute bands (~2 min, after the spike experiment)
+python scripts/run_adaptive_bands_experiment.py  # faster bands (~1 min, after the 15-minute bands)
 python scripts/run_scenario_experiment.py  # range of a battery's daily profit (~1 min, after the bands)
 python scripts/run_horizons.py --horizons 2  # two-day-ahead forecast, needed by the next line
 python scripts/run_fcr_experiment.py    # day-ahead, FCR-D or both (~2 min, after the spike experiment)
@@ -109,6 +110,7 @@ src/elprisprognos/fcr.py       FCR-D prices, and a battery choosing between day-
 src/elprisprognos/fcr_forecast.py  FCR-D price forecast, updated at each gate closure
 src/elprisprognos/quarters.py  15-minute forecast: shape within the hour on top of the hourly forecast
 src/elprisprognos/quarter_bands.py  uncertainty bands for the 15-minute forecast
+src/elprisprognos/adaptive.py  uncertainty bands that react faster (experiment)
 src/elprisprognos/scenarios.py  price scenarios for a whole day, range of a battery's daily profit
 src/elprisprognos/pipeline.py  inputs and model line-up shared by the scripts
 scripts/run_backtest.py        end-to-end run and plots
@@ -128,6 +130,7 @@ scripts/run_fcr_experiment.py  day-ahead, FCR-D or both: three strategies, value
 scripts/run_fcr_forecast.py    FCR-D price forecast: error, battery profit, price-limited bids
 scripts/run_quarter_experiment.py  15-minute forecast vs the flat hourly one, error and battery profit
 scripts/run_quarter_bands_experiment.py  15-minute bands: five methods, pinball loss and coverage
+scripts/run_adaptive_bands_experiment.py  faster bands vs the 182-day window, and their follow-up on live data
 scripts/run_scenario_experiment.py  range of a battery's daily profit: five kinds of scenarios
 scripts/plot_outages.py        nuclear UMM figure
 scripts/plot_overview.py       figure at the top of the README (after the backtest, wind/solar and spike runs)
@@ -174,7 +177,8 @@ tests/                         leakage and DST tests
   through the German price. Gas (TTF, from Yahoo Finance) was tested and gave no gain on top of
   the neighbour prices (see [the experiment](experiments.md#gas-price-ttf-as-an-input-no-gain)).
 * Quantiles are post-processed from point forecasts with a fixed 182-day window; they react
-  to a new volatility regime only as fast as the window fills. Intervals are per hour, so
+  to a new volatility regime only as fast as the window fills
+  ([faster bands](experiments.md#faster-uncertainty-bands-steadier-coverage-but-not-a-better-score-not-live) were tested and are being followed on live data). Intervals are per hour, so
   they say nothing about the joint behaviour of hours. A risk-neutral battery does not need it
   (its profit is linear in prices), but the *risk* of a plan does; the [price scenarios](battery.md#how-sure-is-a-batterys-daily-profit-price-scenarios) cover that.
 * Hourly averages hide the 15-minute shape after October 2025. For a battery that shape was worth

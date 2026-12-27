@@ -140,6 +140,7 @@ rules: lower pinball loss than the hourly band (p < 0.05), and coverage of 45–
   error history there. What it adds is slightly better coverage: 89 % against 87 % for the 90 % band.
 * **The bands are still a little too narrow**, the 50 % band most (46 %). Coverage swings by month: the 90 % band held 82 % of the quarters in
   September 2026 and 98 % in November, because a 182-day window follows a change in volatility slowly.
+  [Faster bands](experiments.md#faster-uncertainty-bands-steadier-coverage-but-not-a-better-score-not-live) even that out, but did not lower the pinball loss.
 * **Limits.** One year of data, on which the hourly forecast was also chosen. Each quarter is described on its own; how quarters
   move together, which decides the range of a battery's daily profit, is the next section.
 
