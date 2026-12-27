@@ -14,8 +14,8 @@ Test year 15 December 2025 – 14 December 2026. Each day is forecast using only
 | | This model | Best simple rule |
 |---|---|---|
 | Average error, day-ahead | **17.4 EUR/MWh** | 32.3 (yesterday's price) |
-| Average error, 2 days ahead | **24.1 EUR/MWh** | 34.9 (mean of last 7 days) |
-| Average error, 7 days ahead | **33.0 EUR/MWh** | 38.0 (mean of last 7 days) |
+| Average error, 2 days ahead | **22.4 EUR/MWh** | 34.9 (mean of last 7 days) |
+| Average error, 7 days ahead | **32.4 EUR/MWh** | 38.0 (mean of last 7 days) |
 | Battery profit, share of the maximum possible¹ | **84 %** | 77 % (mean of last 7 days) |
 
 ¹ A 1 MW / 2 MWh battery that plans its day on the forecast and is paid the actual auction prices, compared with
@@ -27,6 +27,7 @@ The average price in the test year was 81 EUR/MWh. The 90 % uncertainty interval
 
 * **Weather matters most from one day to the next.** Weather forecasts cut the error by 11 %, and my own wind and
   solar forecasts combined with German demand cut it by another 4.6 %.
+  Two days ahead they cut it by 7 %, but seven days ahead by only 2 %, because the wind forecast itself is much worse by then.
 * **Important is not the same as useful.** Gas prices, nuclear outages and grid outages gave no measurable
   improvement. They change slowly, so yesterday's prices already reflect most of their effect.
 * **Half the error does not mean twice the profit.** The battery earned 9 % more than with the simple rule, because it

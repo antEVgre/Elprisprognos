@@ -21,6 +21,8 @@ Tomorrow's weather is also news: yesterday's price cannot contain it. That is wh
 
 * Temperature and wind forecasts cut the error by 11 %.
 * My own wind and solar forecasts, combined with the German demand forecast, cut it by another 4.6 %.
+* The same inputs help further ahead too, but less each day: 7 % lower error two days ahead, 2 % six days ahead. Six days ahead the forecast of
+  German wind is off by almost half the average output. With wind, solar and demand known as well as they are the day before, the error on day 6 would be 21 % lower.
 
 The useful quantity is German **residual load**: demand minus wind and solar, the part that other plants, imports and storage have to cover.
 SE3's price rises steeply with it:

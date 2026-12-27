@@ -71,6 +71,24 @@ def main() -> None:
     tbl = pd.DataFrame(rows)
     (out / "summary_horizons.json").write_text(json.dumps(tbl.round(4).to_dict("records"), indent=2))
     _plot(tbl, out)
+    write_backtest_seed(args.horizons, out)
+
+
+def write_backtest_seed(horizons: list[int], out: Path) -> None:
+    """Back-tested forecasts of days 2-7 for the live store (``live.with_current_backtest``)."""
+    parts = []
+    for h in [h for h in horizons if h > 1]:
+        fc = pd.read_parquet(out / f"forecasts_h{h}.parquet")
+        fc["point"] = (fc[f"lear_h{h}"] + fc[f"gbm_h{h}"]) / 2
+        q = pd.read_parquet(out / f"quantiles_h{h}.parquet").drop(columns="actual")
+        df = fc[["delivery_day", "hour", "point"]].merge(q, on=["delivery_day", "hour"], how="left")
+        df.insert(0, "horizon", h)
+        parts.append(df)
+    if len(parts) == MAX_HORIZON - 1:
+        df = pd.concat(parts, ignore_index=True)
+        values = df.columns.difference(["delivery_day", "hour", "horizon"])
+        df[values] = df[values].round(2)
+        df.to_parquet(ROOT / "seed" / "backtest_horizons.parquet", index=False, compression="zstd")
 
 
 def _plot(tbl, out):

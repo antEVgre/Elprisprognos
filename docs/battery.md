@@ -206,7 +206,7 @@ sell at most 0.83 MW up and 0.83 MW down at once. Sources: Svenska kraftnät on
 [limited energy storage](https://www.svk.se/en/stakeholders-portal/electricity-market/provision-of-ancillary-services/questions-and-answers-about-reserves/limited-energy-reservoirs-ler/can-a-ler-bid-its-entire-capacity-on-the-fcr-markets/).
 
 **Fixed before the test year:** the expected FCR-D price (the last day's, best of five on validation), the energy in the battery at midnight, the price
-view at 00:30 (7-day mean; our two-day-ahead forecast was no better) and two decision rules. Hourly prices, same battery as in the first section.
+view at 00:30 (7-day mean; our two-day-ahead forecast of the time, before it got wind and solar inputs, was no better) and two decision rules. Hourly prices, same battery as in the first section.
 
 | kSEK per MW and year | Validation | Test | of which day-ahead | FCR-D, first | FCR-D, second |
 |---|---|---|---|---|---|

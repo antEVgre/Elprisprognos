@@ -136,28 +136,33 @@ against realised output.*
 Day-ahead is what the auction needs, but a trader or a battery operator also plans the rest of
 the week. Days 2–7 use **direct models**: a separate LEAR and LightGBM for each horizon h,
 trained on what is known on the issue day D-h (prices up to D-h, weather forecasts issued
-h + 1 days before delivery, reservoir levels (since PR 18: the hydro balance) and nuclear UMMs as known on D-h; the TSO load
+h + 1 days before delivery, reservoir levels compared with normal and nuclear UMMs as known on D-h; the TSO load
 forecast only exists for tomorrow and is left out). Iterating the day-ahead model on its own
 forecasts was rejected: errors compound and the weather inputs it was trained on do not exist
-that far ahead. Specification fixed before running, evaluated once on the test year:
+that far ahead. The table is a rerun of the present models on the test year. The specification was fixed before the first run; two inputs
+have been added since, each after a test with a rule set in advance: the [hydro balance](experiments.md#hydro-balance-in-the-27-day-models-0923--lower-error-live)
+and our own [wind, solar and German load forecasts](experiments.md#wind-solar-and-german-residual-load-27-days-ahead-27--lower-error-live).
 
 | Days ahead | Ensemble MAE | Best naive MAE | Skill | Pinball | Cover 50 / 90 % |
 |---|---|---|---|---|---|
-| 1 | 18.3 | 32.3 (D-1) | 43 % | 7.1 | 50 / 89 |
-| 2 | 24.3 | 34.9 (mean of last 7 known days) | 30 % | 9.0 | 48 / 87 |
-| 3 | 26.7 | 35.7 | 25 % | 9.7 | 48 / 86 |
-| 4 | 29.2 | 36.3 | 20 % | 10.5 | 49 / 86 |
-| 5 | 31.9 | 36.9 | 14 % | 11.6 | 48 / 85 |
-| 6 | 33.5 | 37.6 | 11 % | 12.0 | 47 / 86 |
-| 7 | 33.7 | 38.0 | 11 % | 12.0 | 47 / 86 |
+| 1 | 18.3¹ | 32.3 (D-1) | 43 % | 7.1 | 50 / 88 |
+| 2 | 22.4 | 34.9 (mean of last 7 known days) | 36 % | 8.3 | 48 / 87 |
+| 3 | 24.9 | 35.7 | 30 % | 9.2 | 48 / 87 |
+| 4 | 27.4 | 36.3 | 24 % | 10.2 | 49 / 86 |
+| 5 | 30.2 | 36.9 | 18 % | 11.1 | 49 / 86 |
+| 6 | 32.2 | 37.6 | 14 % | 11.7 | 48 / 86 |
+| 7 | 32.4 | 38.0 | 15 % | 11.7 | 48 / 87 |
+
+¹ Before the wind and solar inputs were added; 17.4 with them.
 
 * The model beats every naive forecast at every horizon (DM p ≤ 0.002), but the skill falls
-  from 43 % to 11 %. Most of the drop happens from day 1 to day 2, when yesterday's price
+  from 43 % to about 14 %. Most of the drop happens from day 1 to day 2, when yesterday's price
   for the same auction and the TSO load forecast are no longer available, and after day 4,
   when weather forecasts lose skill.
-* From 5 days ahead the linear LEAR is as good as or better than the ensemble: LightGBM has
-  less to learn from when the inputs are weak.
-* Intervals widen with the horizon (90 % width 88 → 137 EUR/MWh) and stay close to nominal
+* The ensemble beats both its members on every day.
+* Day 7 is slightly optimistic: some of its archived weather runs are from after the issue time
+  ([why](experiments.md#wind-solar-and-german-residual-load-27-days-ahead-27--lower-error-live)).
+* Intervals widen with the horizon (90 % width 88 → 136 EUR/MWh) and stay close to nominal
   coverage, again slightly below 90 % as for day-ahead.
 
 ![MAE by horizon](../reports/mae_by_horizon.png)
