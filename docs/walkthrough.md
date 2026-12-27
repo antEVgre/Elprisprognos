@@ -451,6 +451,16 @@ Banden på dashboarden gällde timmar. En enskild kvart är svårare att träffa
 
 **Att tänka på:** banden gäller en kvart i taget. De säger inget om hur kvartarna samvarierar, så de går inte att summera till ett osäkerhetsintervall för batteriets dagsvinst. Det kräver prisscenarier.
 
+### Snabbare osäkerhetsband (`adaptive.py`)
+
+Banden bygger på 182 dagars fel med samma vikt. Efter en lugn period är de därför för smala när marknaden blir orolig, och efter en orolig period för breda. Snabbare varianter valdes på valideringsåret och testades sedan en gång.
+
+* **Vinnaren på valideringsåret** kombinerar två idéer. Färska fel väger tyngre (halverad vikt var 30:e dag), och varje fel delas med hur stora felen var när det gjordes och multipliceras med hur stora de är nu. Det sista kallas *filtered historical simulation* och används även för Value at Risk.
+* **Täckningen blev mycket jämnare.** För timmarna minskade 90-procentsbandets genomsnittliga avstånd per månad från 90 % från 5,6 till 2,6 procentenheter. Per kvart gick september från 82 till 90 % och november från 98 till 93 %.
+* **Pinball loss sjönk bara 1,3 %** (p = 0,17). Regeln krävde p < 0,05, så banden på dashboarden är oförändrade.
+
+**Varför kan täckningen bli bättre utan att måttet rör sig?** Pinball loss är ett medel över 19 kvantiler och styrs mest av hur fel punktprognosen är, vilket inget band kan ändra. För den som sätter positionsstorlek efter bandet är jämn täckning ändå viktig. Regeln var låst i förväg, och att byta mått efter att ha sett svaret vore att välja det svar man vill ha. Därför följs den enklaste varianten i stället upp på nya, skarpa prognoser ([regeln](live.md#follow-up-faster-uncertainty-bands)).
+
 ### Hur säker är batteriets dagsvinst? Prisscenarier (`scenarios.py`)
 
 Ett **scenario** är en möjlig prisbana för hela dygnet. Räknar du planens vinst i 1 000 scenarier får du ett intervall för dagsvinsten. Frågan är hur kvartarna ska röra sig tillsammans. Prognosfel håller i sig: rangkorrelationen mellan fel en timme isär är 0,85, sex timmar isär 0,38.

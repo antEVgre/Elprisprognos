@@ -78,6 +78,17 @@ The ECMWF history the shadow models train on (~1,000 runs) is committed under `s
 columns only, float32; Open-Meteo data, CC BY 4.0), because the free API allows about 250 such
 runs a day and a fresh runner could not rebuild it in one go.
 
+## Follow-up: faster uncertainty bands
+
+[Bands that react faster](experiments.md#faster-uncertainty-bands-steadier-coverage-but-not-a-better-score-not-live) gave steadier coverage in the
+backtest but missed the rule on the score. The simplest variant, past errors scaled by the recent error size (half-life 5 days), did best on the test
+year, where it must not be chosen. It is therefore followed on live forecasts. **Rule, fixed 2026-12-27, when four live days had settled:** it replaces the
+day-ahead bands if, after at least 90 settled live days, it has both a lower pinball loss and a monthly 90 % coverage closer to 90 % than the
+live bands. No significance is required, since 90 days cannot show a difference of 1–2 %; the test year is the other half of the evidence.
+
+Nothing extra runs in the morning: the bands follow from the stored point forecasts and the prices, so the comparison can be made
+at any time with `python scripts/run_adaptive_bands_experiment.py --live`.
+
 ## Live evaluation
 
 The live track record is the only evaluation that no modelling choice can have been
