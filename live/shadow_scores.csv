@@ -6,6 +6,7 @@ delivery_day,mae,mae_production,variant
 2026-12-30,21.005,25.333,blend_fresh
 2026-12-31,8.459,8.159,blend_fresh
 2027-01-01,11.729,21.319,blend_fresh
+2027-01-02,24.695,27.225,blend_fresh
 2026-12-26,26.173,22.285,ecmwf_fresh
 2026-12-27,15.301,15.466,ecmwf_fresh
 2026-12-28,15.157,14.868,ecmwf_fresh
@@ -13,3 +14,4 @@ delivery_day,mae,mae_production,variant
 2026-12-30,17.182,25.333,ecmwf_fresh
 2026-12-31,8.932,8.159,ecmwf_fresh
 2027-01-01,13.314,21.319,ecmwf_fresh
+2027-01-02,29.116,27.225,ecmwf_fresh
